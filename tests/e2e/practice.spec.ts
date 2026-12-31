@@ -76,6 +76,30 @@ test('loops the chosen bars and never plays past them', async ({ page }) => {
   expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4']);
 });
 
+// Bug fix: before the sound font had loaded, setting a loop moved playback to the loop's first bar but the
+// bar readout went on showing Bar 1 until playback started.
+test.describe('while the sound font downloads', () => {
+  // The service worker fetches the sound font itself, out of reach of page.route, which holds it back here.
+  test.use({ serviceWorkers: 'block' });
+
+  test('setting a loop shows the loop’s first bar at once', async ({ page }) => {
+    await page.addInitScript(() => {
+      // alphaTab reports positions from its audio worklet, and reports none while the worklet is still loading.
+      // Held there, every browser shows the bug.
+      AudioWorklet.prototype.addModule = () => new Promise(() => {});
+    });
+    await page.route('**/soundfont/default.sf3', () => {});
+    await page.goto('/');
+    await expect(barText(page)).toHaveText('Bar 1 / 4');
+    await setNumber(page, 'loop-from', 3);
+    await page.getByTestId('loop').click();
+    await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(barText(page)).toHaveText('Bar 3 / 4');
+    await expect(page.getByTestId('sound-status')).toHaveText('Loading sound…');
+  });
+});
+
 // Bug fix: a loop over bars inside repeat signs began at the first pass of its first bar, so a loop over
 // bars 3 and 4 of repeat-groove.gp, which plays bars 1 2 3 2 3 4 5 4 6, also played the repeated bar 2.
 test('a loop over bars after a repeat plays only those bars', async ({ page }) => {

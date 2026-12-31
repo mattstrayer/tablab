@@ -150,8 +150,10 @@ export class KitlightEngine {
     api.playbackRange = aligned;
     // Asked for a loop before the player has its timeline: say so, so the controls do not show a loop that is not set.
     if (range && !aligned) this._events.onLoopRange(null);
-    if (aligned && (api.tickPosition < aligned.startTick || api.tickPosition > aligned.endTick)) {
+    if (range && aligned && (api.tickPosition < aligned.startTick || api.tickPosition > aligned.endTick)) {
       api.tickPosition = aligned.startTick;
+      // alphaTab reports no position before its audio worklet has loaded, so the readout is told here.
+      this._setCurrentBar(range.fromBar);
     }
   }
 
@@ -411,6 +413,8 @@ export class KitlightEngine {
     this._resumeAt = null;
     if (this._loop) this.setLoop(this._loop);
     this._api.tickPosition = tick;
+    // setLoop may have shown the loop's first bar; the readout goes back to the visitor's bar.
+    this._setCurrentBar(barNumberAtTick(this._barSpans(), tick));
   }
 
   /** Points the kit and the drum tab at the track that is now drawn; they show only for a percussion track. */
