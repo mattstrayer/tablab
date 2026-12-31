@@ -12,11 +12,18 @@ export interface BarSpan {
   end: number;
 }
 
+/** Where `tick` falls in the score: the zero-based bar and how many ticks into it. Past the last bar it is that bar's end. */
+export function barPlaceAtTick(spans: ReadonlyArray<BarSpan>, tick: number): { index: number; tick: number } | null {
+  if (spans.length === 0) return null;
+  const found = spans.find((span) => tick >= span.start && tick < span.end);
+  if (found) return { index: found.index, tick: tick - found.start };
+  const last = spans[spans.length - 1];
+  return { index: last.index, tick: last.end - last.start };
+}
+
 /** The 1-based number of the bar playing at `tick`; past the last bar it is the last bar. */
 export function barNumberAtTick(spans: ReadonlyArray<BarSpan>, tick: number): number {
-  if (spans.length === 0) return 1;
-  const found = spans.find((span) => tick >= span.start && tick < span.end);
-  return (found ?? spans[spans.length - 1]).index + 1;
+  return (barPlaceAtTick(spans, tick)?.index ?? 0) + 1;
 }
 
 export function clampBar(bar: number, barCount: number): number {

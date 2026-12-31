@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barAfterStep, barNumberAtTick, clampBar, type BarSpan } from '../../src/practice/bars';
+import { barAfterStep, barNumberAtTick, barPlaceAtTick, clampBar, type BarSpan } from '../../src/practice/bars';
 
 // Four bars of 4/4 at alphaTab's 960 ticks per quarter note.
 const FOUR_BARS: BarSpan[] = [0, 1, 2, 3].map((index) => ({ index, start: index * 3840, end: (index + 1) * 3840 }));
@@ -30,6 +30,27 @@ describe('barNumberAtTick', () => {
 
   it('reads bar 1 when no score is loaded', () => {
     expect(barNumberAtTick([], 500)).toBe(1);
+  });
+});
+
+// Drum tab task goal: the tab's cursor follows playback, so it needs the bar and the place in it for a playback tick.
+describe('barPlaceAtTick', () => {
+  it('gives the bar and the ticks since it began', () => {
+    expect(barPlaceAtTick(FOUR_BARS, 0)).toEqual({ index: 0, tick: 0 });
+    expect(barPlaceAtTick(FOUR_BARS, 4000)).toEqual({ index: 1, tick: 160 });
+  });
+
+  it('measures from the start of the pass that is playing in a repeated bar', () => {
+    expect(barPlaceAtTick(REPEATED, 5000)).toEqual({ index: 1, tick: 1160 });
+    expect(barPlaceAtTick(REPEATED, 9000)).toEqual({ index: 1, tick: 1320 });
+  });
+
+  it('stays at the end of the last bar once the tick is past it', () => {
+    expect(barPlaceAtTick(FOUR_BARS, 99999)).toEqual({ index: 3, tick: 3840 });
+  });
+
+  it('has no place when no score is loaded', () => {
+    expect(barPlaceAtTick([], 500)).toBeNull();
   });
 });
 
