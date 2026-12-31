@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lightForNoteKey, type KitLight, type PieceId, type PieceState } from '../../src/kit/mapping';
+import { articulationLight, lightForNoteKey, type KitLight, type PieceId, type PieceState } from '../../src/kit/mapping';
 import { loadFixture } from './fixtures';
 
 const onKit = (piece: PieceId, state: PieceState): KitLight => ({ kind: 'piece', piece, state });
@@ -72,6 +72,7 @@ describe('percussion the kit has no piece for', () => {
 
 // Task goal (3): Guitar Pro 7 and 8 articulations map through their output MIDI number.
 // Task goal (7): the mapping is tested over alphaTab's sample files Drums.gp5 and Percussion.gp.
+// Ride edge: Ride (edge) plays key 51, the bow's, and lights the edge by its cymbal-edge symbol.
 describe("the articulations of alphaTab's Percussion.gp sample", () => {
   // Percussion.gp lists the full Guitar Pro 7 default kit on each of its three tracks.
   // Each articulation that lands on the kit, as "element / name"; every other one belongs to the "other" strip.
@@ -96,7 +97,7 @@ describe("the articulations of alphaTab's Percussion.gp sample", () => {
     'Tom Very Low / Very Low Tom (hit)': onKit('floor', 'hit'),
     'Very Low Floor Tom / Low Floor Tom (hit)': onKit('floor', 'hit'),
     'Grancassa / Grancassa (hit)': onKit('floor', 'hit'),
-    'Ride / Ride (edge)': onKit('ride', 'bow'),
+    'Ride / Ride (edge)': onKit('ride', 'edge'),
     'Ride / Ride (middle)': onKit('ride', 'bow'),
     'Ride / Ride (choke)': onKit('ride', 'bow'),
     'Ride / Ride (bell)': onKit('ride', 'bell'),
@@ -127,10 +128,10 @@ describe("the articulations of alphaTab's Percussion.gp sample", () => {
     expect(articulations).toHaveLength(95);
   });
 
-  it('lights the piece of every articulation that is on the kit, through its output MIDI number', () => {
+  it('lights the piece of every articulation that is on the kit, through its output MIDI number or its edge symbol', () => {
     const found: Record<string, KitLight> = {};
     for (const articulation of articulations) {
-      const light = lightForNoteKey(articulation.outputMidiNumber);
+      const light = articulationLight(articulation) ?? lightForNoteKey(articulation.outputMidiNumber);
       if (light.kind === 'piece') found[`${articulation.elementType} / ${articulation.name}`] = light;
     }
 

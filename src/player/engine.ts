@@ -8,7 +8,8 @@ import {
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
-import { drumHitKeys, percussionKeysByTrack } from '../kit/drumHits';
+import { drumHits, lightOfHit, percussionKeysByTrack, tracedLightsByTrack, type TracedLights } from '../kit/drumHits';
+import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
 import { OutputWatchdog } from './outputWatchdog';
@@ -37,10 +38,10 @@ export interface EngineEvents {
   /** The bars being looped; null when no loop is set. Also reports a range the visitor selected on the notation. */
   onLoopRange(range: BarRange | null): void;
   onTrackSelected(trackIndex: number): void;
-  /** The drum track the kit follows, with the names it gives its articulations by note key; null when the selected track is not percussion. */
-  onKitTrack(kit: { fileNames: ReadonlyMap<number, string> } | null): void;
-  /** Note keys of the drum hits the visitor is hearing now, for the selected track. */
-  onDrumHits(noteKeys: number[]): void;
+  /** Whether the selected track is a percussion track, which the kit follows. */
+  onKitTrack(shown: boolean): void;
+  /** What the drum hits the visitor is hearing now light, for the selected track. */
+  onDrumHits(lights: KitLight[]): void;
   onPlaying(playing: boolean): void;
   onPosition(currentMs: number, endMs: number): void;
   onSound(state: SoundState): void;
@@ -71,6 +72,8 @@ export class KitlightEngine {
   private _current: { name: string; bytes: Uint8Array | null } = { name: DEMO_GROOVE_NAME, bytes: null };
   private _selectedTrack = -1;
   private _drumKeysByTrack = new Map<number, Set<number>>();
+  private _tracedLights = new Map<number, TracedLights>();
+  private _fileNames: ReadonlyMap<number, string> = new Map();
   private _destroyed = false;
   private _practice: PracticeSettings;
   private _horizontal: boolean;
@@ -189,12 +192,18 @@ export class KitlightEngine {
     this._api = api;
     this._applyPractice();
 
-    api.midiLoad.on((file) => (this._drumKeysByTrack = percussionKeysByTrack(file)));
+    api.midiLoad.on((file) => {
+      this._drumKeysByTrack = percussionKeysByTrack(file);
+      // midiLoad comes with the score and settings this file was generated from.
+      this._tracedLights = api.score ? tracedLightsByTrack(api.score, api.settings) : new Map();
+    });
     // Only note-on events are wanted; the player reports them as the visitor hears them.
     api.midiEventsPlayedFilter = [midi.MidiEventType.NoteOn];
     api.midiEventsPlayed.on((e) => {
-      const keys = drumHitKeys(e.events, this._drumKeysByTrack.get(this._selectedTrack));
-      if (keys.length > 0) this._events.onDrumHits(keys);
+      const hits = drumHits(e.events, this._drumKeysByTrack.get(this._selectedTrack));
+      if (hits.length === 0) return;
+      const traced = this._tracedLights.get(this._selectedTrack);
+      this._events.onDrumHits(hits.map((hit) => lightOfHit(hit, traced, this._fileNames)));
     });
     api.scoreLoaded.on((score) => this._onScoreLoaded(score));
     api.error.on(() => this._onError());
@@ -355,7 +364,9 @@ export class KitlightEngine {
   /** Points the kit at the track that is now drawn; it shows only for a percussion track. */
   private _followTrack(track: model.Track): void {
     this._selectedTrack = track.index;
-    this._events.onKitTrack(isPercussionTrack(track) ? { fileNames: articulationNames(track) } : null);
+    const drums = isPercussionTrack(track);
+    this._fileNames = drums ? articulationNames(track) : new Map();
+    this._events.onKitTrack(drums);
   }
 
   private _onError(): void {

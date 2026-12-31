@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIT_HOLD_MS, createKitLights } from '../../src/kit/kitLights';
+import { lightForNoteKey } from '../../src/kit/mapping';
+
+const lightsOf = (keys: number[]) => keys.map((key) => lightForNoteKey(key));
 
 describe('the lights of the kit', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -9,7 +12,7 @@ describe('the lights of the kit', () => {
   it('lights a piece the moment a hit is reported, then lets it fade out', () => {
     const kit = createKitLights();
 
-    kit.hitKeys([38]);
+    kit.hit(lightsOf([38]));
     expect(kit.pieces.snare).toEqual({ lit: true, state: 'hit' });
     expect(kit.pieces.kick.lit).toBe(false);
 
@@ -23,7 +26,7 @@ describe('the lights of the kit', () => {
   it('lights hits that arrive together on their own pieces', () => {
     const kit = createKitLights();
 
-    kit.hitKeys([35, 38, 57]);
+    kit.hit(lightsOf([35, 38, 57]));
 
     expect(kit.pieces.kick.lit && kit.pieces.snare.lit && kit.pieces.crash2.lit).toBe(true);
     expect(kit.pieces.hihat.lit).toBe(false);
@@ -33,9 +36,9 @@ describe('the lights of the kit', () => {
   it('keeps a piece lit while hits on it keep coming', () => {
     const kit = createKitLights();
 
-    kit.hitKeys([42]);
+    kit.hit(lightsOf([42]));
     vi.advanceTimersByTime(LIT_HOLD_MS - 20);
-    kit.hitKeys([42]);
+    kit.hit(lightsOf([42]));
     vi.advanceTimersByTime(LIT_HOLD_MS - 20);
 
     expect(kit.pieces.hihat.lit).toBe(true);
@@ -48,9 +51,9 @@ describe('the lights of the kit', () => {
   it('shows the state of the latest hit on a piece', () => {
     const kit = createKitLights();
 
-    kit.hitKeys([42]);
+    kit.hit(lightsOf([42]));
     expect(kit.pieces.hihat).toEqual({ lit: true, state: 'closed' });
-    kit.hitKeys([46]);
+    kit.hit(lightsOf([46]));
     expect(kit.pieces.hihat).toEqual({ lit: true, state: 'open' });
     kit.dispose();
   });
@@ -59,13 +62,13 @@ describe('the lights of the kit', () => {
   it('adds a named entry for a note the kit has no piece for, and keeps it after the glow ends', () => {
     const kit = createKitLights();
 
-    kit.hitKeys([56]);
+    kit.hit(lightsOf([56]));
     expect(kit.others.value).toEqual([{ key: 56, name: 'Cowbell', lit: true }]);
 
     vi.advanceTimersByTime(LIT_HOLD_MS);
     expect(kit.others.value).toEqual([{ key: 56, name: 'Cowbell', lit: false }]);
 
-    kit.hitKeys([56, 69]);
+    kit.hit(lightsOf([56, 69]));
     expect(kit.others.value.map((other) => [other.name, other.lit])).toEqual([
       ['Cowbell', true],
       ['Cabasa', true],
@@ -76,7 +79,7 @@ describe('the lights of the kit', () => {
   // Task goal (6): when the selected track changes, the lights of the old track are gone.
   it('turns every light off and clears the strip when the kit is pointed at another track', () => {
     const kit = createKitLights();
-    kit.hitKeys([35, 56]);
+    kit.hit(lightsOf([35, 56]));
 
     kit.reset();
 
@@ -84,16 +87,6 @@ describe('the lights of the kit', () => {
     expect(kit.others.value).toEqual([]);
     vi.advanceTimersByTime(LIT_HOLD_MS * 2);
     expect(kit.pieces.kick.lit).toBe(false);
-    kit.dispose();
-  });
-
-  it('names a key from the file when General MIDI has no name for it', () => {
-    const kit = createKitLights();
-    kit.reset(new Map([[99, 'Brush swirl']]));
-
-    kit.hitKeys([99]);
-
-    expect(kit.others.value).toEqual([{ key: 99, name: 'Brush swirl', lit: true }]);
     kit.dispose();
   });
 });

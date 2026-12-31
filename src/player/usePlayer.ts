@@ -62,11 +62,11 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
       onBar: practice.onBar,
       onLoopRange: practice.onLoopRange,
       onTrackSelected: (index) => (selectedTrack.value = index),
-      onKitTrack(info) {
-        kitVisible.value = info !== null;
-        kit.reset(info?.fileNames);
+      onKitTrack(shown) {
+        kitVisible.value = shown;
+        kit.reset();
       },
-      onDrumHits: (keys) => kit.hitKeys(keys),
+      onDrumHits: (lights) => kit.hit(lights),
       onPlaying: (value) => (playing.value = value),
       onPosition(current, end) {
         positionMs.value = current;

@@ -1,3 +1,5 @@
+import { model } from '@coderline/alphatab';
+
 // General MIDI percussion key numbers, which alphaTab plays for every drum note: a Guitar Pro 3-5
 // file writes them directly and a Guitar Pro 6-8 or MusicXML articulation carries its own
 // "output MIDI number" that alphaTab plays instead.
@@ -112,6 +114,20 @@ const GM_PERCUSSION_NAMES: ReadonlyMap<number, string> = new Map([
   [86, 'Mute surdo'],
   [87, 'Open surdo'],
 ]);
+
+/**
+ * The light of an articulation that its output MIDI number does not give, or null when that number
+ * gives it. alphaTab's default kit plays Ride (edge) on key 51, the key of the bow; the cymbal-edge
+ * symbol its notation carries tells the edge apart.
+ */
+export function articulationLight(
+  articulation: Pick<model.InstrumentArticulation, 'outputMidiNumber' | 'techniqueSymbol'>,
+): KitLight | null {
+  if (articulation.techniqueSymbol !== model.MusicFontSymbol.PictEdgeOfCymbal) return null;
+  const onKey = PIECE_BY_KEY.get(articulation.outputMidiNumber);
+  if (onKey?.kind !== 'piece' || onKey.piece !== 'ride' || onKey.state === 'edge') return null;
+  return piece('ride', 'edge');
+}
 
 /**
  * Maps the note key of a played drum note to the piece it lights, or to a named entry for the

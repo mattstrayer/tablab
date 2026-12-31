@@ -55,6 +55,20 @@ test('fades a piece in over 150 ms', async ({ page }) => {
   expect(await fadeInOf(page, 'kick:hit')).toBe('0.15s');
 });
 
+// Ride edge: alphaTab's default kit plays Ride (edge) on key 51, the key of the bow, and the kit
+// still lights the edge for it.
+test('lights the ride edge apart from its bow and bell as the ride sample plays', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/ride-groove.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('ride-groove.gp');
+  await startPlaying(page);
+
+  // The sample opens on a Ride (edge) with the kick, then rides the bow, and the bell on the "and" of three.
+  await expect
+    .poll(litNames(page), { timeout: 30_000 })
+    .toEqual(expect.arrayContaining(['ride:edge', 'ride:bow', 'ride:bell']));
+});
+
 // Task goal (8): with reduced motion set, pieces light without animation.
 test('lights pieces with no fade when reduced motion is set', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

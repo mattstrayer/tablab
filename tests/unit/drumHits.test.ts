@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { midi } from '@coderline/alphatab';
-import { drumHitKeys, percussionKeysByTrack } from '../../src/kit/drumHits';
+import { midi, Settings } from '@coderline/alphatab';
+import { drumHits, lightOfHit, percussionKeysByTrack, tracedLightsByTrack } from '../../src/kit/drumHits';
 import { lightForNoteKey } from '../../src/kit/mapping';
 import { heardNoteOns, loadFixture, midiFileOf } from './fixtures';
 
-function litCounts(keys: number[]): Record<string, number> {
+function litCounts(hits: midi.NoteOnEvent[]): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const key of keys) {
-    const light = lightForNoteKey(key);
+  for (const hit of hits) {
+    const light = lightForNoteKey(hit.noteKey);
     const name = light.kind === 'piece' ? `${light.piece}:${light.state}` : `other:${light.name}`;
     counts[name] = (counts[name] ?? 0) + 1;
   }
@@ -23,13 +23,13 @@ describe("the drum hits of alphaTab's Drums.gp5 sample", () => {
   it('plays one note-on per drum note, and the player also gets the matching note-off events', () => {
     expect(file.events.filter((event) => event.type === midi.MidiEventType.NoteOn)).toHaveLength(223);
     expect(file.events.filter((event) => event.type === midi.MidiEventType.NoteOff)).toHaveLength(223);
-    expect(drumHitKeys(file.events, keys)).toHaveLength(223);
+    expect(drumHits(file.events, keys)).toHaveLength(223);
   });
 
   it('lights only pieces of the kit, in the amounts the file plays them', () => {
     // Worked out from the file's drum notes: 35 kick x108, 38 snare x51, 46 open hi-hat x32,
     // 41 and 43 floor tom x5 and x7, 45 low tom x3, 47 mid tom x2, 49 left crash x1, 57 right crash x10, 52 china x4.
-    expect(litCounts(drumHitKeys(heardNoteOns(file), keys))).toEqual({
+    expect(litCounts(drumHits(heardNoteOns(file), keys))).toEqual({
       'kick:hit': 108,
       'snare:hit': 51,
       'hihat:open': 32,
@@ -67,9 +67,9 @@ describe("the three percussion tracks of alphaTab's Percussion.gp sample", () =>
   it('lights what the selected track plays and nothing from the other two', () => {
     expect(heard.every((event) => event.track === 0)).toBe(true);
 
-    expect(litCounts(drumHitKeys(heard, keysByTrack.get(0)))).toEqual({ 'other:Cabasa': 4 });
-    expect(litCounts(drumHitKeys(heard, keysByTrack.get(1)))).toEqual({ 'other:Maracas': 4 });
-    expect(litCounts(drumHitKeys(heard, keysByTrack.get(2)))).toEqual({ 'other:Cowbell': 6 });
+    expect(litCounts(drumHits(heard, keysByTrack.get(0)))).toEqual({ 'other:Cabasa': 4 });
+    expect(litCounts(drumHits(heard, keysByTrack.get(1)))).toEqual({ 'other:Maracas': 4 });
+    expect(litCounts(drumHits(heard, keysByTrack.get(2)))).toEqual({ 'other:Cowbell': 6 });
   });
 });
 
@@ -79,10 +79,39 @@ describe('a track that is not percussion', () => {
 
   it('has no drum keys, so the guitar lights nothing', () => {
     expect(keysByTrack.has(0)).toBe(false);
-    expect(drumHitKeys(heardNoteOns(file), keysByTrack.get(0))).toEqual([]);
+    expect(drumHits(heardNoteOns(file), keysByTrack.get(0))).toEqual([]);
   });
 
   it('lights the drums of the same file', () => {
-    expect(drumHitKeys(heardNoteOns(file), keysByTrack.get(1))).toHaveLength(16);
+    expect(drumHits(heardNoteOns(file), keysByTrack.get(1))).toHaveLength(16);
   });
+});
+
+// Ride edge: alphaTab's default kit plays Ride (edge) on key 51, the key of Ride (middle), and the
+// kit still lights the edge for it.
+describe('the ride of the Kitlight ride sample', () => {
+  const score = loadFixture('ride-groove.gp');
+  const file = midiFileOf(score);
+  const heard = drumHits(heardNoteOns(file), percussionKeysByTrack(file).get(0));
+  const traced = tracedLightsByTrack(score, new Settings()).get(0);
+
+  it('lights the edge for each Ride (edge) note and the bow or bell for the others, in the order they play', () => {
+    const rideStates = heard
+      .map((hit) => lightOfHit(hit, traced, new Map()))
+      .flatMap((light) => (light.kind === 'piece' && light.piece === 'ride' ? [light.state] : []));
+
+    // Written in the sample: bar 1 rides edge, bow x4, bell, bow x2 and bar 2 edge, bow x4, bell,
+    // bow, edge. Both play twice, then a simile bar plays bar 2 once more.
+    const bar1 = ['edge', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'bow'];
+    const bar2 = ['edge', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'edge'];
+    expect(rideStates).toEqual([...bar1, ...bar2, ...bar1, ...bar2, ...bar2]);
+  });
+});
+
+// Task goal (5): a percussion note with no piece is named on the "other" strip, by the file when
+// General MIDI has no name for its key.
+it('names a hit by the file when General MIDI has no name for its key', () => {
+  const hit = new midi.NoteOnEvent(0, 0, 9, 99, 100);
+
+  expect(lightOfHit(hit, undefined, new Map([[99, 'Brush swirl']]))).toEqual({ kind: 'other', key: 99, name: 'Brush swirl' });
 });

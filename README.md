@@ -16,12 +16,12 @@ pnpm dev          # local dev server
 pnpm typecheck
 pnpm test         # Vitest unit tests
 pnpm test:e2e     # Playwright (also covers the About page and the sound font cache): a desktop window in Chromium, Firefox and WebKit, and an iPhone-sized window in Chromium and WebKit (builds and serves the app)
-pnpm make-samples # rewrite the sample files in tests/fixtures from the demo groove
+pnpm make-samples # rewrite the sample files in tests/fixtures from alphaTex written for Kitlight
 ```
 
 ## How it fits together
 
-- `src/player/engine.ts` is the only module that creates and drives the alphaTab player (`src/kit/drumHits.ts` only reads its MIDI event types): it loads a file's bytes with `api.load`, draws the first percussion track, and plays with `PlayerMode.EnabledSynthesizer`.
+- `src/player/engine.ts` is the only module that creates and drives the alphaTab player (`src/kit/drumHits.ts` reads its MIDI events and runs alphaTab's MIDI generator on its own, never the player): it loads a file's bytes with `api.load`, draws the first percussion track, and plays with `PlayerMode.EnabledSynthesizer`.
 - `public/sw.js` keeps the sound font in the browser's cache after its first download, so later visits read it from the device. It is registered from `src/main.ts`.
 - `src/player/usePlayer.ts` loads `engine.ts`, and with it alphaTab's 1.6 MB script, after the page's first paint, so the controls appear before the script arrives. A file picked before the engine loads waits and opens as soon as it does.
 - `vite.config.ts` copies only the Bravura woff2 and the default sound font from alphaTab's package into `public/`; alphaTab's plugin would copy all of its fonts and sound fonts.
@@ -33,8 +33,9 @@ pnpm make-samples # rewrite the sample files in tests/fixtures from the demo gro
 
 `src/kit/DrumKit.vue` draws an original kit as SVG, as the drummer sees it, and shows it only while the selected track is a percussion track. It lights from alphaTab's `midiEventsPlayed` event (note-on only), which reports a note when the visitor hears it, so lights follow the audio and never a timer of their own.
 
-- `src/kit/mapping.ts` turns a General MIDI note key into a piece and a state (open and closed hi-hat, ride bow, bell and edge, cross-stick). Guitar Pro 6 to 8 articulations play their output MIDI number, so the same table serves them. A key with no piece, such as the cowbell, is shown by name on the "other" strip.
+- `src/kit/mapping.ts` turns a General MIDI note key into a piece and a state (open and closed hi-hat, ride bow, bell and edge, cross-stick). Guitar Pro 6 to 8 articulations play their output MIDI number, so the same table serves them. A key with no piece, such as the cowbell, is shown by name on the "other" strip. The one exception is alphaTab's default-kit Ride (edge), which plays key 51 like the bow: `articulationLight` gives the edge to a ride articulation whose notation carries the cymbal-edge symbol.
 - `src/kit/drumHits.ts` keeps the heard hits of the followed track. alphaTab reports a heard event with the first track that used its channel and all drum tracks share channel 9, so each track's keys come from the MIDI file alphaTab generates (`midiLoad`). Two drum tracks that play the same key cannot be told apart.
+- A heard note-on carries its key but not its articulation. When a drum track plays a Ride (edge), `tracedLightsByTrack` generates the MIDI file once more with each such articulation on a key of its own and keeps the light of each of its notes by tick and key; a heard hit at that tick and key takes that light. Files that play no such articulation skip this step.
 - `src/kit/kitLights.ts` holds which pieces are lit. A piece fades in over 150 ms (CSS in `DrumKit.vue`), stays lit for `LIT_HOLD_MS` after its latest hit and fades out. With reduced motion set, pieces light with no fade.
 
 ## Practice controls and layout
