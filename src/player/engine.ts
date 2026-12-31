@@ -85,6 +85,8 @@ export class KitlightEngine {
   private _loop: BarRange | null = null;
   private _currentBar = 1;
   private _spans: { lookup: unknown; bars: BarSpan[] } = { lookup: null, bars: [] };
+  /** While a rebuilt player loads the open score again: the tick the visitor was at, gone back to once it has the timeline. */
+  private _resumeAt: number | null = null;
 
   constructor(
     private readonly _host: HTMLElement,
@@ -223,6 +225,7 @@ export class KitlightEngine {
       this._events.onDrumHits(hits.map((hit) => lightOfHit(hit, traced, this._fileNames)));
     });
     api.scoreLoaded.on((score) => this._onScoreLoaded(score));
+    api.midiLoaded.on(() => this._onRebuiltTimeline());
     api.error.on(() => this._onError());
     api.playerReady.on(() => {
       this._watchdog.ready();
@@ -306,9 +309,10 @@ export class KitlightEngine {
     this._events.onLoopRange(bars);
   }
 
-  /** Rebuilds the player on the ScriptProcessor output, keeping the open score and the sound font. */
+  /** Rebuilds the player on the ScriptProcessor output, keeping the open score, the sound font and the visitor's track, position and loop. */
   private _fallBackToScriptProcessor(): void {
     if (this._destroyed || this._soundReady) return;
+    this._resumeAt = this._api.tickPosition;
     this._api.destroy();
     this._create('script-processor');
     this._loadCurrent();
@@ -348,15 +352,22 @@ export class KitlightEngine {
     if (this._pending) {
       this._current = this._pending;
       this._pending = null;
+      this._resumeAt = null;
     }
     this._watchdog.loaded('score');
+    // Every load starts each track at full volume, so the saved mix is applied to it here.
+    this._applyMix();
+    if (this._resumeAt !== null) {
+      // The same score on a rebuilt player: the visitor's track, bar and loop stay, and so do the controls.
+      this._showTrack(score.tracks[this._selectedTrack] ?? score.tracks[0]);
+      return;
+    }
     const name = this._current.name;
     const selected = defaultTrackIndex(score.tracks);
-    // A new score has no loop and starts every track at full volume, so the saved mix is applied to it here.
+    // A new score has no loop.
     this._loop = null;
     this._currentBar = 1;
     this._events.onTabCursor({ barIndex: 0, tick: 0, ticksPerMs: 0 });
-    this._applyMix();
     this._events.onScore({
       name,
       tracks: trackChoices(score.tracks),
@@ -365,9 +376,25 @@ export class KitlightEngine {
       hasDrums: score.tracks.some(isPercussionTrack),
       hasBand: score.tracks.some((track) => !isPercussionTrack(track)),
     });
-    this._followTrack(score.tracks[selected]);
-    // api.load and api.tex draw the first track; switch to the drums when they are elsewhere.
-    if (selected !== 0) this._api.renderTracks([score.tracks[selected]]);
+    this._showTrack(score.tracks[selected]);
+  }
+
+  /** Draws `track` after a load, which draws the first track, and points the kit and the drum tab at it. */
+  private _showTrack(track: model.Track): void {
+    if (track.index !== 0) this._api.renderTracks([track]);
+    this._followTrack(track);
+  }
+
+  /**
+   * The rebuilt player has the score's timeline: the loop is set on it again and the position
+   * goes back to where the visitor was, kept inside the loop by the player.
+   */
+  private _onRebuiltTimeline(): void {
+    const tick = this._resumeAt;
+    if (tick === null) return;
+    this._resumeAt = null;
+    if (this._loop) this.setLoop(this._loop);
+    this._api.tickPosition = tick;
   }
 
   /** Points the kit and the drum tab at the track that is now drawn; they show only for a percussion track. */

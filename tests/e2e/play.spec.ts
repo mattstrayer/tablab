@@ -121,3 +121,45 @@ test('falls back to the ScriptProcessor output when the audio worklet never repo
   await page.getByTestId('play-button').click();
   await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(1000);
 });
+
+// Bug fix: the fallback rebuilt the player and set the page back to the start of the file, which dropped
+// the track, the bar and the loop the visitor had chosen while the sound loaded.
+test('the ScriptProcessor fallback keeps the chosen track, bar and loop', async ({ page }) => {
+  await page.addInitScript(() => {
+    AudioWorklet.prototype.addModule = () => new Promise(() => {});
+  });
+  // The fallback comes a few seconds after the sound font arrives, so it is held back until the choices are made.
+  let releaseSoundFont!: () => void;
+  const choicesMade = new Promise<void>((resolve) => (releaseSoundFont = resolve));
+  await page.route('**/soundfont/default.sf3', async (route) => {
+    await choicesMade;
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  await page.getByTestId('track-picker').selectOption('0');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
+  await page.getByTestId('loop').click();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  releaseSoundFont();
+
+  await expect(page.getByTestId('sound-status')).toHaveAttribute('data-audio-output', 'script-processor', { timeout: 20_000 });
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByTestId('track-picker')).toHaveValue('0');
+  await expect(page.locator('.score-host text').filter({ hasText: /^gt$/ })).toHaveCount(1);
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('loop-from')).toHaveValue('1');
+  await expect(page.getByTestId('loop-to')).toHaveValue('2');
+  // guitar-and-drums.gp is two bars of 2.4 s.
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
+  await expect.poll(positionMs(page)).toBe(2400);
+
+  // The loop over both bars plays on from the end of bar 2 into bar 1, where with no loop playback would stop.
+  await page.getByTestId('play-button').click();
+  await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(4000);
+  await expect.poll(positionMs(page), { timeout: 5000 }).toBeLessThan(1000);
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+});
