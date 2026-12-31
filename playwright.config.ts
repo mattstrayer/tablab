@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+const PORT = Number(process.env.KITLIGHT_E2E_PORT ?? 4173);
 
 // The iPhone-sized window in Chromium: the iPhone's size, touch and user agent without its engine.
 // Chromium gates the build, so the phone layout is held there; `iphone-webkit` runs it on WebKit too.
@@ -15,7 +15,9 @@ export default defineConfig({
   webServer: {
     command: `pnpm build && pnpm preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    // A server already on the port may be another checkout's build, so every run starts its own build here
+    // and stops, with an error, when something else already holds the port.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [
