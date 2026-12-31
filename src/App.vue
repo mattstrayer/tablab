@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
 import { usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
+import About from './About.vue';
 import DrumKit from './kit/DrumKit.vue';
 import TransportBar from './TransportBar.vue';
 
@@ -11,6 +12,19 @@ const host = ref<HTMLElement | null>(null);
 const viewport = ref<HTMLElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
+// The About page opens at #about; the player's own link back is the empty hash.
+const aboutOpen = ref(false);
+
+function readHash(): void {
+  aboutOpen.value = window.location.hash === '#about';
+}
+
+onMounted(() => {
+  readHash();
+  window.addEventListener('hashchange', readHash);
+});
+
+onUnmounted(() => window.removeEventListener('hashchange', readHash));
 
 const phone = usePhoneLayout();
 const short = useShortWindow();
@@ -85,6 +99,7 @@ function onTrackChange(event: Event): void {
           </option>
         </select>
       </label>
+      <a class="button about-link" href="#about">About</a>
     </header>
 
     <p v-if="player.message.value" class="message" role="alert" data-testid="message">
@@ -101,5 +116,7 @@ function onTrackChange(event: Event): void {
     <DrumKit v-if="player.kitVisible.value" :pieces="player.kit.pieces" :others="player.kit.others.value" />
 
     <TransportBar :player="player" />
+
+    <About v-if="aboutOpen" />
   </div>
 </template>

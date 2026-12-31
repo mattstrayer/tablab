@@ -188,6 +188,9 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
           @input="practice.setBandVolume(numberValue($event))"
         />
       </label>
+
+      <!-- On a phone the top bar has no room for About, so the sheet holds the link there. -->
+      <a class="button about-link-more" href="#about">About</a>
     </div>
   </footer>
 </template>

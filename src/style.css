@@ -109,6 +109,28 @@ input[type='range'] {
   min-width: 84px;
 }
 
+/* The About link is in the top bar, except on a phone, where the top bar is full and the More sheet holds it. */
+.app a.about-link-more {
+  display: none;
+}
+
+.app[data-layout='phone'] a.about-link {
+  display: none;
+}
+
+.app[data-layout='phone'] a.about-link-more {
+  display: inline-flex;
+}
+
+/* Links styled as buttons, such as About and Back to the player, centre their text as a button's does. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: var(--text);
+}
+
 .button.step {
   min-width: 36px;
   padding: 0 10px;

@@ -60,8 +60,9 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
       onAudioOutput: (output) => (audioOutput.value = output),
       onMessage: (value) => (message.value = value),
     }, { practice: practice.settings.value, horizontal: horizontal.value });
-    // Two frames: the first paints the page, the second is after that paint.
-    requestAnimationFrame(() => requestAnimationFrame(() => engine?.loadSoundFont()));
+    // After the page's own files have loaded: the sound font is about 4 MB, and fetched earlier it shares the
+    // connection with the script that draws the first notation. Then two frames, so the font starts after a paint.
+    whenPageLoaded(() => requestAnimationFrame(() => requestAnimationFrame(() => engine?.loadSoundFont())));
   });
 
   watch(horizontal, (value) => engine?.setHorizontal(value));
@@ -101,3 +102,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
 }
 
 export type PlayerState = ReturnType<typeof usePlayer>;
+
+function whenPageLoaded(run: () => void): void {
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run, { once: true });
+}

@@ -271,7 +271,10 @@ test('keeps the practice settings between visits and stores no file', async ({ p
   const stored = await page.evaluate(async () => ({
     local: Object.fromEntries(Object.entries(localStorage)),
     sessionKeys: Object.keys(sessionStorage),
-    caches: 'caches' in window ? await caches.keys() : [],
+    // Every path the device keeps in Cache Storage: the sound font only, never a tab file.
+    cachedPaths: 'caches' in window
+      ? await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname))).then((lists) => lists.flat())
+      : [],
     databases: 'databases' in indexedDB ? (await indexedDB.databases()).map((db) => db.name) : [],
   }));
   expect(stored.local).toEqual({
@@ -285,7 +288,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
     }),
   });
   expect(stored.sessionKeys).toEqual([]);
-  expect(stored.caches).toEqual([]);
+  expect(stored.cachedPaths.every((path) => path.endsWith('/soundfont/default.sf3'))).toBe(true);
   expect(stored.databases).toEqual([]);
 });
 

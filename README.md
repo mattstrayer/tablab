@@ -4,6 +4,10 @@ A web app that opens a Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) or Mus
 
 Built with Vite, Vue 3, TypeScript and [alphaTab](https://www.alphatab.net/) (MPL-2.0), which draws the notation and plays it with its synthesizer and the bundled GeneralUser GS sound font.
 
+The site is published at https://mattstrayer.github.io/kitlight/. The workflow in `.github/workflows/pages.yml` builds it and deploys it to GitHub Pages on every merge to `main`, with the sub-path set by `KITLIGHT_BASE`.
+
+Kitlight's own code is all rights reserved, copyright 2026 Kitlight, and is not published under an open-source licence. The third-party parts keep their own licences, credited on the site's About page with their licence texts in `public/licences`: alphaTab (MPL-2.0), GeneralUser GS (its own licence v2.0) and the Bravura font (SIL Open Font License 1.1). Kitlight is not affiliated with TabToolkit or Agile Partners.
+
 ## Develop
 
 ```sh
@@ -11,13 +15,14 @@ pnpm install
 pnpm dev          # local dev server
 pnpm typecheck
 pnpm test         # Vitest unit tests
-pnpm test:e2e     # Playwright: a desktop window in Chromium, Firefox and WebKit, and an iPhone-sized window in Chromium and WebKit (builds and serves the app)
+pnpm test:e2e     # Playwright (also covers the About page and the sound font cache): a desktop window in Chromium, Firefox and WebKit, and an iPhone-sized window in Chromium and WebKit (builds and serves the app)
 pnpm make-samples # rewrite the sample files in tests/fixtures from the demo groove
 ```
 
 ## How it fits together
 
 - `src/player/engine.ts` is the only module that creates and drives the alphaTab player (`src/kit/drumHits.ts` only reads its MIDI event types): it loads a file's bytes with `api.load`, draws the first percussion track, and plays with `PlayerMode.EnabledSynthesizer`.
+- `public/sw.js` keeps the sound font in the browser's cache after its first download, so later visits read it from the device. It is registered from `src/main.ts`.
 - The sound font is fetched after the first paint. Audio starts on an audio worklet; if the worklet has not reported ready a few seconds after everything is loaded, `src/player/outputWatchdog.ts` rebuilds the player on `PlayerOutputMode.WebAudioScriptProcessor`.
 - `src/demo/demoGroove.ts` is an original four-bar groove that plays when no file is open. No song is bundled.
 - `tests/fixtures` holds sample files written for Kitlight, and two of alphaTab's own feature samples, `Drums.gp5` and `Percussion.gp`, copied unchanged from its repository (MPL-2.0).
