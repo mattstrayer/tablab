@@ -163,6 +163,18 @@ describe('a crash tied over the bar line', () => {
   });
 });
 
+// Task goal: tab marks as the kit lights them. alphaTab's default kit plays all four Ride Cymbal 2 strokes on
+// key 59, so the tab reads the stroke from the notation, as the kit does.
+describe('the drum tab of the Kitlight Ride Cymbal 2 sample', () => {
+  const tab = tabOf(loadFixture('ride-cymbal-2-groove.gp'));
+
+  it('writes its bell b and its middle, edge and choke x', () => {
+    // Written in the sample: bar 1 middle x5, bell, middle, edge and bar 2 bell, middle x5, a quarter-note choke.
+    expect(typed(tab, 0, 480)).toEqual(['RD xxxxxbxx', 'SD --o---o-', 'BD o---o---']);
+    expect(typed(tab, 1, 480)).toEqual(['RD bxxxxxx-', 'SD --o---o-', 'BD o---o---']);
+  });
+});
+
 // Task goal: a percussion sound the kit has no piece for still gets a line, as the kit's "other" strip names it.
 describe("the drum tab of alphaTab's Percussion.gp sample", () => {
   const score = loadFixture('Percussion.gp');

@@ -1,4 +1,5 @@
 import { model } from '@coderline/alphatab';
+import { articulationLight } from '../kit/drumHits';
 import { lightForNoteKey, type PieceId } from '../kit/mapping';
 
 /**
@@ -91,6 +92,7 @@ export interface NoteLike {
   isGhost: boolean;
   accentuated: model.AccentuationType;
   isTieDestination: boolean;
+  getPercussionArticulation(): Parameters<typeof articulationLight>[0] | null;
 }
 
 export interface TrackForTab {
@@ -122,9 +124,13 @@ interface Stroke {
 
 const DRUM_MARKS: ReadonlySet<TabMark> = new Set(['o', 'O', 'g']);
 
-/** Where a note goes in the tab and the letter it gets, from the same mapping that lights the kit. */
+/**
+ * Where a note goes in the tab and the letter it gets, from the same mapping that lights the kit:
+ * the stroke its notation marks where its key would read another (`articulationLight`), else its key.
+ */
 function strokeOf(note: NoteLike, fileNames: ReadonlyMap<number, string>): Stroke {
-  const light = lightForNoteKey(note.realValue, fileNames);
+  const articulation = note.getPercussionArticulation();
+  const light = (articulation && articulationLight(articulation)) ?? lightForNoteKey(note.realValue, fileNames);
   const accent = note.accentuated === model.AccentuationType.Normal || note.accentuated === model.AccentuationType.Heavy;
   if (light.kind === 'other') return { lineId: `other:${light.key}`, mark: accent ? 'X' : 'x', otherName: light.name };
   const { piece, state } = light;
