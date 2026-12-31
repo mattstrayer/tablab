@@ -213,15 +213,15 @@ onBeforeUnmount(() => {
                 <template v-if="bar.repeatCount > 0">
                   <circle class="tab-repeat-dot" :cx="layout.bars[barIndex].x + layout.bars[barIndex].width - 6" :cy="(firstLineY + lastLineY) / 2 - 5" r="2" />
                   <circle class="tab-repeat-dot" :cx="layout.bars[barIndex].x + layout.bars[barIndex].width - 6" :cy="(firstLineY + lastLineY) / 2 + 5" r="2" />
-                  <text class="tab-repeat-count" :x="layout.bars[barIndex].x + layout.bars[barIndex].width - 3" :y="11" text-anchor="end">×{{ bar.repeatCount }}</text>
+                  <text class="tab-repeat-count" :x="layout.bars[barIndex].x + layout.bars[barIndex].width - 3" :y="10" text-anchor="end">×{{ bar.repeatCount }}</text>
                 </template>
-                <text class="tab-bar-number" :x="layout.bars[barIndex].x + 3" :y="11">{{ bar.index + 1 }}</text>
+                <text class="tab-bar-number" :x="layout.bars[barIndex].x + 3" :y="10">{{ bar.index + 1 }}</text>
                 <text
                   v-for="count in counts(barIndex)"
                   :key="`${count.x}`"
                   class="tab-count"
                   :x="count.x"
-                  :y="layout.sizes.header - 5"
+                  :y="layout.sizes.header - 3"
                   text-anchor="middle"
                 >{{ count.text }}</text>
                 <template v-for="column in bar.columns" :key="column.tick">
