@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAudioMeter, peak } from './audioMeter';
+import { lineStartNumbers } from './notation';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -40,10 +41,7 @@ test('portrait: one scrolling line of notation, the kit under it, no page scroll
   // wrapped page would give every bar a line of its own; in the horizontal layout there is one line, numbered 1.
   expect(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth * 1.5)).toBe(true);
   expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
-  const lineStarts = await page.locator('.score-host svg text').evaluateAll((texts) =>
-    texts.map((text) => text.textContent ?? '').filter((text) => /^\d+$/.test(text)),
-  );
-  expect(lineStarts).toEqual(['1']);
+  expect(await lineStartNumbers(page)()).toEqual(['1']);
 });
 
 test('portrait: the transport buttons are thumb-sized', async ({ page }) => {

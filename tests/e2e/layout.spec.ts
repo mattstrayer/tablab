@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { lineStartNumbers } from './notation';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -85,19 +86,21 @@ test('every transport control is on screen on a desktop', async ({ page }) => {
 });
 
 // Task goal (2): the window can change between the desktop and the phone arrangement while a file is open.
+// Drums.gp5 has 17 bars: wrapped to the page it needs several lines, and as one scrolling line it is numbered once.
 test('narrowing the window to a phone shape switches to one scrolling line and back', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/Drums.gp5');
+  await expect(page.getByTestId('file-name')).toHaveText('Drums.gp5');
   await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
-  const viewport = page.getByTestId('score');
-  const wide = () => viewport.evaluate((element) => element.scrollWidth > element.clientWidth);
-  expect(await wide()).toBe(false);
+  await expect.poll(async () => (await lineStartNumbers(page)()).length).toBeGreaterThan(1);
 
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
-  await expect.poll(wide).toBe(true);
+  await expect.poll(lineStartNumbers(page)).toEqual(['1']);
+  expect(await page.getByTestId('score').evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
   expect(await pageScrolls(page)).toBe(false);
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'desktop');
-  await expect.poll(wide).toBe(false);
+  await expect.poll(async () => (await lineStartNumbers(page)()).length).toBeGreaterThan(1);
 });
