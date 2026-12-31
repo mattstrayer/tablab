@@ -21,12 +21,21 @@ test('opens a Guitar Pro file with guitar and drums, shows the drums, and plays'
   await expect(picker.locator('option')).toHaveText(['Guitar', 'Drums (drums)']);
   await expect(picker).toHaveValue('1');
 
+  // alphaTab prints each drawn track's short name beside its staff: "dr" is the drums, "gt" the guitar.
+  const drawn = (shortName: string) => page.locator('.score-host text').filter({ hasText: new RegExp(`^${shortName}$`) });
+  await expect(drawn('dr')).toHaveCount(1);
+  await expect(drawn('gt')).toHaveCount(0);
+
   const play = page.getByTestId('play-button');
   await expect(play).toBeEnabled({ timeout: 30_000 });
   await play.click();
 
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
   await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(1500);
+
+  await picker.selectOption('0');
+  await expect(drawn('gt')).toHaveCount(1);
+  await expect(drawn('dr')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
