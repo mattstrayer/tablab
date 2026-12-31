@@ -13,7 +13,7 @@ export function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
-export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLElement | null>, phone: Ref<boolean>) {
+export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLElement | null>, horizontal: Ref<boolean>) {
   const fileName = ref(DEMO_GROOVE_NAME);
   const tracks = ref<TrackChoice[]>([]);
   const selectedTrack = ref(0);
@@ -59,12 +59,12 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
       onSound: (state) => (sound.value = state),
       onAudioOutput: (output) => (audioOutput.value = output),
       onMessage: (value) => (message.value = value),
-    }, { practice: practice.settings.value, horizontal: phone.value });
+    }, { practice: practice.settings.value, horizontal: horizontal.value });
     // Two frames: the first paints the page, the second is after that paint.
     requestAnimationFrame(() => requestAnimationFrame(() => engine?.loadSoundFont()));
   });
 
-  watch(phone, (horizontal) => engine?.setHorizontal(horizontal));
+  watch(horizontal, (value) => engine?.setHorizontal(value));
 
   onBeforeUnmount(() => {
     engine?.destroy();

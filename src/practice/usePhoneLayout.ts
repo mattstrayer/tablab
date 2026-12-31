@@ -6,11 +6,20 @@ import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
  */
 export const PHONE_QUERY = '(orientation: portrait) and (max-width: 640px)';
 
-export function usePhoneLayout(): Ref<boolean> {
-  const query = typeof window.matchMedia === 'function' ? window.matchMedia(PHONE_QUERY) : null;
-  const phone = ref(query?.matches ?? false);
-  const update = (event: MediaQueryListEvent) => (phone.value = event.matches);
+/**
+ * A window too short for wrapped notation: its title block alone would fill the notation box, so
+ * the notation is one line here too. The same height is in style.css, where the kit and bars shrink.
+ */
+export const SHORT_QUERY = '(max-height: 520px)';
+
+function useMatch(queryText: string): Ref<boolean> {
+  const query = typeof window.matchMedia === 'function' ? window.matchMedia(queryText) : null;
+  const matches = ref(query?.matches ?? false);
+  const update = (event: MediaQueryListEvent) => (matches.value = event.matches);
   onMounted(() => query?.addEventListener('change', update));
   onBeforeUnmount(() => query?.removeEventListener('change', update));
-  return phone;
+  return matches;
 }
+
+export const usePhoneLayout = (): Ref<boolean> => useMatch(PHONE_QUERY);
+export const useShortWindow = (): Ref<boolean> => useMatch(SHORT_QUERY);

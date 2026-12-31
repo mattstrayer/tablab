@@ -20,7 +20,7 @@ export type AudioOutput = 'worklet' | 'script-processor';
 
 export interface EngineOptions {
   practice: PracticeSettings;
-  /** One scrolling line of notation, for a phone held upright; otherwise the notation wraps to the page. */
+  /** One scrolling line of notation, for a phone held upright or a window too short for a page; otherwise the notation wraps to the page. */
   horizontal: boolean;
 }
 

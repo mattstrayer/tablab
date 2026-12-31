@@ -239,7 +239,12 @@ input:disabled {
 /* Windows too short for the full kit, such as a phone held sideways, give the kit and the controls less room. */
 @media (max-height: 520px) {
   .app {
-    --kit-height: 26vh;
+    --kit-height: 22vh;
+  }
+
+  /* The minus and plus buttons stay; the slider's width is what would push the controls onto a third row. */
+  .speed-slider {
+    display: none;
   }
 
   .topbar,
@@ -351,10 +356,12 @@ input:disabled {
 
 .app[data-layout='phone'] .readout {
   order: 7;
-  flex: 1 1 0;
+  /* Wide enough for the clock and the bar, so it wraps to the row of More instead of being squeezed out of the first row. */
+  flex: 1 1 11rem;
   flex-direction: row;
+  justify-content: center;
   gap: 10px;
-  min-width: 0;
+  min-width: 11rem;
 }
 
 .app[data-layout='phone'] .more-button {

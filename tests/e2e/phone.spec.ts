@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAudioMeter, peak } from './audioMeter';
-import { lineStartNumbers } from './notation';
+import { lineStartNumbers, notationFitsItsBoxVertically } from './notation';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -69,6 +69,18 @@ test('portrait: the first row is Loop, Click, Play, slower, speed and faster, as
   for (let index = 1; index < boxes.length; index++) {
     expect(boxes[index].x, order[index]).toBeGreaterThan(boxes[index - 1].x);
     expect(Math.abs(boxes[index].y + boxes[index].height / 2 - (boxes[0].y + boxes[0].height / 2)), order[index]).toBeLessThan(30);
+  }
+});
+
+// Task goal (2): the transport has thumb-sized buttons; the clock and bar number stay readable beside them.
+test('portrait: the clock and the bar number are on screen, each on one line', async ({ page }) => {
+  await openPhone(page);
+  for (const testId of ['position', 'bar']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.x, `${testId} left edge`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${testId} right edge`).toBeLessThanOrEqual(393);
+    // One line of 16px text is about 20px tall; a clock squeezed to a few pixels wraps over three lines.
+    expect(box.height, `${testId} height`).toBeLessThan(30);
   }
 });
 
@@ -149,6 +161,14 @@ test('landscape: the desktop arrangement, with the notation, kit and transport a
   expect(transport.y).toBeGreaterThanOrEqual(kit.y + kit.height);
   expect(transport.y + transport.height).toBeCloseTo(393, 0);
   expect(await pageScrolls(page)).toBe(false);
+
+  // The notation box is about 140px tall here. Wrapped to a page, its title would fill it and the staff would be
+  // out of sight below, so the notation is one line, and the box shows the staff in full.
+  const viewport = page.getByTestId('score');
+  expect(await lineStartNumbers(page)()).toEqual(['1']);
+  expect(await notationFitsItsBoxVertically(page)()).toBe(true);
+  expect(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
   for (const testId of ['play-button', 'loop', 'metronome', 'slower', 'faster', 'count-in', 'loop-from', 'mute-drums', 'drums-volume']) {
     const box = await boxOf(page.getByTestId(testId));
     expect(box.x + box.width, testId).toBeLessThanOrEqual(852);

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
-import { usePhoneLayout } from './practice/usePhoneLayout';
+import { usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
 import DrumKit from './kit/DrumKit.vue';
 import TransportBar from './TransportBar.vue';
@@ -13,7 +13,8 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 
 const phone = usePhoneLayout();
-const player = usePlayer(host, viewport, phone);
+const short = useShortWindow();
+const player = usePlayer(host, viewport, computed(() => phone.value || short.value));
 const practice = player.practice;
 
 useShortcuts({
