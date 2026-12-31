@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { createKitLights } from '../kit/kitLights';
-import { KitlightEngine, type AudioOutput, type SoundState } from './engine';
+import type { AudioOutput, KitlightEngine, SoundState } from './engine';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
 import { browserStorage, createPractice } from '../practice/usePractice';
@@ -29,11 +29,27 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const kit = createKitLights();
 
   let engine: KitlightEngine | null = null;
+  let unmounted = false;
+  // A file picked before the engine has loaded waits here and opens as soon as the engine exists.
+  let waitingFile: { name: string; bytes: Uint8Array } | null = null;
   const practice = createPractice(() => engine, browserStorage());
 
   onMounted(() => {
-    if (!host.value || !viewport.value) return;
-    engine = new KitlightEngine(host.value, viewport.value, {
+    const hostEl = host.value;
+    const viewportEl = viewport.value;
+    if (!hostEl || !viewportEl) return;
+    // alphaTab is about 1.6 MB. Loaded with the page, it held up the first paint; loaded here, the controls
+    // paint first and the notation follows.
+    void import('./engine').then(({ KitlightEngine: EngineClass }) => {
+      if (unmounted) return;
+      createEngine(EngineClass, hostEl, viewportEl);
+      if (waitingFile) engine?.openBytes(waitingFile.name, waitingFile.bytes);
+      waitingFile = null;
+    });
+  });
+
+  function createEngine(EngineClass: typeof KitlightEngine, hostEl: HTMLElement, viewportEl: HTMLElement): void {
+    engine = new EngineClass(hostEl, viewportEl, {
       onScore(info) {
         fileName.value = info.name;
         tracks.value = info.tracks;
@@ -63,18 +79,21 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     // After the page's own files have loaded: the sound font is about 4 MB, and fetched earlier it shares the
     // connection with the script that draws the first notation. Then two frames, so the font starts after a paint.
     whenPageLoaded(() => requestAnimationFrame(() => requestAnimationFrame(() => engine?.loadSoundFont())));
-  });
+  }
 
   watch(horizontal, (value) => engine?.setHorizontal(value));
 
   onBeforeUnmount(() => {
+    unmounted = true;
     engine?.destroy();
     kit.dispose();
   });
 
   async function openFile(file: File): Promise<void> {
     try {
-      engine?.openBytes(file.name, await readTabFile(file));
+      const bytes = await readTabFile(file);
+      if (engine) engine.openBytes(file.name, bytes);
+      else waitingFile = { name: file.name, bytes };
     } catch {
       message.value = unreadableFileMessage(file.name);
     }

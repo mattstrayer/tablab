@@ -23,6 +23,8 @@ pnpm make-samples # rewrite the sample files in tests/fixtures from the demo gro
 
 - `src/player/engine.ts` is the only module that creates and drives the alphaTab player (`src/kit/drumHits.ts` only reads its MIDI event types): it loads a file's bytes with `api.load`, draws the first percussion track, and plays with `PlayerMode.EnabledSynthesizer`.
 - `public/sw.js` keeps the sound font in the browser's cache after its first download, so later visits read it from the device. It is registered from `src/main.ts`.
+- `src/player/usePlayer.ts` loads `engine.ts`, and with it alphaTab's 1.6 MB script, after the page's first paint, so the controls appear before the script arrives. A file picked before the engine loads waits and opens as soon as it does.
+- `vite.config.ts` copies only the Bravura woff2 and the default sound font from alphaTab's package into `public/`; alphaTab's plugin would copy all of its fonts and sound fonts.
 - The sound font is fetched after the first paint. Audio starts on an audio worklet; if the worklet has not reported ready a few seconds after everything is loaded, `src/player/outputWatchdog.ts` rebuilds the player on `PlayerOutputMode.WebAudioScriptProcessor`.
 - `src/demo/demoGroove.ts` is an original four-bar groove that plays when no file is open. No song is bundled.
 - `tests/fixtures` holds sample files written for Kitlight, and two of alphaTab's own feature samples, `Drums.gp5` and `Percussion.gp`, copied unchanged from its repository (MPL-2.0).
