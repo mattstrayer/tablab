@@ -13,9 +13,20 @@ async function boxOf(locator: Locator): Promise<Box> {
 }
 
 const tab = (page: Page) => page.getByTestId('drum-tab');
+const scroller = (page: Page) => tab(page).locator('.drum-tab-scroll');
 const cursor = (page: Page) => page.getByTestId('tab-cursor');
 const cursorX = (page: Page) => async () => (await boxOf(cursor(page))).x;
 const lineCodes = (page: Page) => page.getByTestId('tab-line').allTextContents();
+const scrollLeft = (page: Page) => scroller(page).evaluate((view) => view.scrollLeft);
+const positionMs = async (page: Page) => Number(await page.getByTestId('position').getAttribute('data-position-ms'));
+
+/** Whether `locator` lies wholly in the part of the tab in view, clear of the line names. */
+async function shownInTab(page: Page, locator: Locator): Promise<boolean> {
+  const view = await boxOf(scroller(page));
+  const names = await boxOf(tab(page).locator('.drum-tab-labels'));
+  const box = await boxOf(locator);
+  return box.x >= names.x + names.width - 1 && box.x + box.width <= view.x + view.width;
+}
 
 async function waitForSound(page: Page): Promise<void> {
   await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
@@ -146,9 +157,8 @@ test('a loop sends the cursor back to the first looped bar', async ({ page }) =>
 
 test('moving to a later bar scrolls the tab to show it', async ({ page }) => {
   await open(page, 'Drums.gp5');
-  const scroller = tab(page).locator('.drum-tab-scroll');
-  expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth * 2)).toBe(true);
-  expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(0);
+  expect(await scroller(page).evaluate((element) => element.scrollWidth > element.clientWidth * 2)).toBe(true);
+  expect(await scrollLeft(page)).toBe(0);
 
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   for (let step = 0; step < 11; step++) await page.keyboard.press('ArrowRight');
@@ -156,14 +166,7 @@ test('moving to a later bar scrolls the tab to show it', async ({ page }) => {
   await expect(cursor(page)).toHaveAttribute('data-bar', '12');
 
   // Settled once the smooth scroll is over: the playing bar lies in view, clear of the line names.
-  await expect
-    .poll(async () => {
-      const view = await boxOf(scroller);
-      const names = await boxOf(tab(page).locator('.drum-tab-labels'));
-      const bar = await boxOf(page.getByTestId('tab-playing-bar'));
-      return bar.x >= names.x + names.width - 1 && bar.x + bar.width <= view.x + view.width;
-    })
-    .toBe(true);
+  await expect.poll(() => shownInTab(page, page.getByTestId('tab-playing-bar'))).toBe(true);
 });
 
 // Tab click task goal: clicking a bar in the drum tab moves playback there, as clicking the notation does.
@@ -182,8 +185,7 @@ test('clicking a bar in the tab moves playback to its start, paused or playing',
   await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '3');
   await expect(page.getByTestId('bar')).toHaveText('Bar 3 / 4');
   // Bar 3 starts after two bars of 4/4 at the demo groove's 92 BPM: 8 × 60,000 / 92 ≈ 5,217 ms.
-  const positionMs = Number(await page.getByTestId('position').getAttribute('data-position-ms'));
-  expect(Math.abs(positionMs - 5217)).toBeLessThan(30);
+  expect(Math.abs((await positionMs(page)) - 5217)).toBeLessThan(30);
 
   // Play goes on from bar 3, never from bar 1.
   await page.getByTestId('play-button').click();
@@ -208,17 +210,61 @@ test('clicking a bar in the tab moves playback to its start, paused or playing',
 
 test('a click on a bar the tab has scrolled to moves playback to that bar', async ({ page }) => {
   await open(page, 'Drums.gp5');
-  const scroller = tab(page).locator('.drum-tab-scroll');
-  await scroller.evaluate((view) => {
+  await scroller(page).evaluate((view) => {
     const bar = view.querySelector('.drum-tab-staff g[data-bar="13"]')!.getBoundingClientRect();
     view.scrollLeft += bar.left - view.getBoundingClientRect().left - 100;
   });
-  expect(await scroller.evaluate((view) => view.scrollLeft)).toBeGreaterThan(0);
+  expect(await scrollLeft(page)).toBeGreaterThan(0);
 
   await clickBar(page, 13);
   await expect(page.getByTestId('bar')).toHaveText('Bar 13 / 17');
   await expect(cursor(page)).toHaveAttribute('data-bar', '13');
   await expect(cursor(page)).toHaveAttribute('data-tick', '0');
+});
+
+// Follow hold task goal: while a song played, the tab scrolled back to the playing bar on every position report,
+// so a bar scrolled out of the playing bar's view could not be clicked until playback paused. Seen with
+// Drums.gp5: scrolled to the end while bar 2 played, the tab scrolled back within 1.5 s.
+async function playAndScrollToTheEndInBar2(page: Page): Promise<void> {
+  await open(page, 'Drums.gp5');
+  await page.getByTestId('play-button').click();
+  await expect(cursor(page)).toHaveAttribute('data-bar', '2', { timeout: 20_000 });
+  const view = await boxOf(scroller(page));
+  await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+  await page.mouse.wheel(10_000, 0);
+  await expect.poll(() => scroller(page).evaluate((element) => element.scrollWidth - element.clientWidth - element.scrollLeft)).toBeLessThan(1);
+}
+
+test('scrolled by hand while a song plays, the tab stays put so a bar away from the playing one can be clicked', async ({ page }) => {
+  await playAndScrollToTheEndInBar2(page);
+  const end = await scrollLeft(page);
+
+  // Over the next 1.5 s of playback, read from the player's own position, the tab stays at its end.
+  const from = await positionMs(page);
+  const seen: number[] = [];
+  await expect
+    .poll(
+      async () => {
+        seen.push(await scrollLeft(page));
+        return (await positionMs(page)) - from;
+      },
+      { timeout: 10_000, intervals: [50] },
+    )
+    .toBeGreaterThanOrEqual(1500);
+  expect(Math.min(...seen)).toBeGreaterThanOrEqual(end - 1);
+
+  await clickBar(page, 16);
+  await expect(page.getByTestId('bar')).toHaveText('Bar 16 / 17');
+  await expect(cursor(page)).toHaveAttribute('data-bar', '16');
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+});
+
+test('a few seconds after a scroll by hand, the tab follows the playing bar again', async ({ page }) => {
+  await playAndScrollToTheEndInBar2(page);
+  expect(await shownInTab(page, cursor(page))).toBe(false);
+  // With no click, the tab goes back to the cursor while the song plays on.
+  await expect.poll(() => shownInTab(page, cursor(page)), { timeout: 20_000 }).toBe(true);
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
 
 test('with a loop set, a click on a bar outside it stays inside the loop and keeps it', async ({ page }) => {

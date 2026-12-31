@@ -23,6 +23,40 @@ const CONTENT_PADDING = 10;
 const boxHeight = ref(0);
 let resizeObserver: ResizeObserver | null = null;
 
+// While a song plays, every position report would scroll the tab back to the playing bar, so a bar the
+// person scrolled to could not be clicked. After a scroll of theirs the tab stays put this long, counted
+// from their last scroll, unless they click a bar first.
+const FOLLOW_HOLD_MS = 3000;
+// A scroll is the person's when it starts this soon after the wheel or a key on the tab, or comes while
+// they press its scroll bar or touch it; the app's own scrolls come with no input of theirs.
+const INPUT_TO_SCROLL_MS = 250;
+let holdUntil = 0;
+let inputAt = Number.NEGATIVE_INFINITY;
+let pressingScrollBar = false;
+let touching = false;
+
+const noteInput = () => (inputAt = performance.now());
+const pressScrollBar = () => (pressingScrollBar = true);
+const releasePointer = () => (pressingScrollBar = false);
+const startTouch = () => (touching = true);
+const endTouch = () => (touching = false);
+
+function onScroll(): void {
+  const now = performance.now();
+  // A scroll during the hold is theirs too, such as the glide after a flick, since the app does not
+  // scroll the tab while it is held.
+  if (pressingScrollBar || touching || now - inputAt < INPUT_TO_SCROLL_MS || now < holdUntil) {
+    holdUntil = now + FOLLOW_HOLD_MS;
+  }
+}
+
+/** The app's own scroll. It ends a hold, so the scroll events it fires are not taken for the person's. */
+function scrollTab(left: number, behavior: ScrollBehavior): void {
+  holdUntil = 0;
+  inputAt = Number.NEGATIVE_INFINITY;
+  scroller.value?.scrollTo({ left, behavior });
+}
+
 onMounted(() => {
   const view = scroller.value;
   if (!view) return;
@@ -30,6 +64,9 @@ onMounted(() => {
   measure();
   resizeObserver = new ResizeObserver(measure);
   resizeObserver.observe(view);
+  // A drag of the scroll bar can end outside the tab.
+  window.addEventListener('pointerup', releasePointer);
+  window.addEventListener('pointercancel', releasePointer);
 });
 
 const layout = computed(() =>
@@ -89,7 +126,10 @@ const litColumn = computed(() => {
 function onBarsClick(event: MouseEvent): void {
   const left = (event.currentTarget as HTMLElement).getBoundingClientRect().left;
   const index = barAtX(layout.value, event.clientX - left);
-  if (index !== null) emit('moveToBar', props.tab.bars[index].index + 1);
+  if (index === null) return;
+  // The person has picked where to play, so the tab follows playback again from there.
+  holdUntil = 0;
+  emit('moveToBar', props.tab.bars[index].index + 1);
 }
 
 const reducedMotion = (): boolean =>
@@ -118,11 +158,15 @@ function placeCursor(): void {
   });
 }
 
-/** Scrolls the line so the playing bar, or at least the cursor, is in view. */
+/**
+ * Scrolls the line so the playing bar, or at least the cursor, is in view. While paused, a report
+ * comes only when the person moves playback, so it is followed even during a hold.
+ */
 function keepInView(barChanged: boolean): void {
   const view = scroller.value;
   const box = playingBar.value;
   if (!view || !box) return;
+  if (props.playing && performance.now() < holdUntil) return;
   const visibleWidth = view.clientWidth - labelWidth.value;
   const start = view.scrollLeft;
   const end = start + visibleWidth;
@@ -131,7 +175,7 @@ function keepInView(barChanged: boolean): void {
   if (barChanged && (box.x < start || box.x + box.width > end)) target = box.x - 8;
   else if (cursorX < start || cursorX > end - 16) target = cursorX - visibleWidth / 4;
   if (target === null) return;
-  view.scrollTo({ left: Math.max(0, target), behavior: reducedMotion() ? 'auto' : 'smooth' });
+  scrollTab(Math.max(0, target), reducedMotion() ? 'auto' : 'smooth');
 }
 
 watch(
@@ -149,7 +193,7 @@ watch(
   [() => props.tab, layout],
   () => {
     placeCursor();
-    scroller.value?.scrollTo({ left: 0 });
+    scrollTab(0, 'auto');
     keepInView(true);
   },
   { flush: 'post' },
@@ -161,12 +205,25 @@ watch(cursorLine, (element) => element && placeCursor(), { flush: 'post' });
 onBeforeUnmount(() => {
   motion?.cancel();
   resizeObserver?.disconnect();
+  window.removeEventListener('pointerup', releasePointer);
+  window.removeEventListener('pointercancel', releasePointer);
 });
 </script>
 
 <template>
   <section class="drum-tab" data-testid="drum-tab" aria-label="Drum tab" :style="fontSizes">
-    <div ref="scroller" class="drum-tab-scroll">
+    <!-- A press on the scroller itself, not on a bar inside it, is a press on its scroll bar. -->
+    <div
+      ref="scroller"
+      class="drum-tab-scroll"
+      @scroll.passive="onScroll"
+      @wheel.passive="noteInput"
+      @keydown="noteInput"
+      @pointerdown.self="pressScrollBar"
+      @touchstart.passive="startTouch"
+      @touchend="endTouch"
+      @touchcancel="endTouch"
+    >
       <div class="drum-tab-content" :style="{ height: `${layout.height + 6}px` }">
         <svg
           class="drum-tab-labels"
