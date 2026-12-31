@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAudioMeter, peak } from './audioMeter';
 import { lineStartNumbers } from './notation';
@@ -115,7 +116,10 @@ test('portrait: nothing sounds before a tap, then Play starts the music and the 
 
 test('portrait: the top bar keeps the name, Open tab file, the file name and the track picker on screen', async ({ page }) => {
   await openPhone(page);
-  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  // A file name too long for the width is cut short with an ellipsis, not allowed to push the rest off screen.
+  const name = `${'a-long-practice-file-name-'.repeat(3)}guitar-and-drums.gp`;
+  await page.getByTestId('file-input').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: readFileSync('tests/fixtures/guitar-and-drums.gp') });
+  await expect(page.getByTestId('file-name')).toHaveText(name);
   await expect(page.getByTestId('track-picker')).toHaveValue('1');
   for (const locator of [
     page.getByRole('heading', { name: 'Kitlight' }),
