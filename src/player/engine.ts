@@ -8,7 +8,7 @@ import {
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
-import { drumHits, lightOfHit, percussionKeysByTrack, tracedLightsByTrack, type TracedLights } from '../kit/drumHits';
+import { drumHits, lightOfHit, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
@@ -71,7 +71,7 @@ export class KitlightEngine {
   private _pending: { name: string; bytes: Uint8Array } | null = null;
   private _current: { name: string; bytes: Uint8Array | null } = { name: DEMO_GROOVE_NAME, bytes: null };
   private _selectedTrack = -1;
-  private _drumKeysByTrack = new Map<number, Set<number>>();
+  private _drumNotesByTrack = new Map<number, TrackNotes>();
   private _tracedLights = new Map<number, TracedLights>();
   private _fileNames: ReadonlyMap<number, string> = new Map();
   private _destroyed = false;
@@ -193,14 +193,14 @@ export class KitlightEngine {
     this._applyPractice();
 
     api.midiLoad.on((file) => {
-      this._drumKeysByTrack = percussionKeysByTrack(file);
+      this._drumNotesByTrack = percussionNotesByTrack(file);
       // midiLoad comes with the score and settings this file was generated from.
       this._tracedLights = api.score ? tracedLightsByTrack(api.score, api.settings) : new Map();
     });
     // Only note-on events are wanted; the player reports them as the visitor hears them.
     api.midiEventsPlayedFilter = [midi.MidiEventType.NoteOn];
     api.midiEventsPlayed.on((e) => {
-      const hits = drumHits(e.events, this._drumKeysByTrack.get(this._selectedTrack));
+      const hits = drumHits(e.events, this._drumNotesByTrack.get(this._selectedTrack));
       if (hits.length === 0) return;
       const traced = this._tracedLights.get(this._selectedTrack);
       this._events.onDrumHits(hits.map((hit) => lightOfHit(hit, traced, this._fileNames)));

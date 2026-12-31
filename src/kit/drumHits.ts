@@ -7,35 +7,42 @@ export const PERCUSSION_CHANNEL = 9;
 // alphaTab numbers channels across ports of 16.
 const isPercussionChannel = (channel: number): boolean => channel % 16 === PERCUSSION_CHANNEL;
 
+/** The ticks at which a track plays each drum note key. */
+export type TrackNotes = ReadonlyMap<number, ReadonlySet<number>>;
+
 /**
- * The drum note keys each score track plays, read from the MIDI file alphaTab generates for the
+ * The drum notes each score track plays, read from the MIDI file alphaTab generates for the
  * player. Only this file knows the tracks: the note-on events the player reports as heard carry
- * the first track that used their channel, and every drum track shares channel 9.
+ * the first track that used their channel, and every drum track shares channel 9. A heard note-on
+ * keeps the tick its event has in this file, so it belongs to the tracks that play its key at that tick.
  */
-export function percussionKeysByTrack(file: midi.MidiFile): Map<number, Set<number>> {
-  const keysByTrack = new Map<number, Set<number>>();
+export function percussionNotesByTrack(file: midi.MidiFile): Map<number, Map<number, Set<number>>> {
+  const notesByTrack = new Map<number, Map<number, Set<number>>>();
   for (const event of file.events) {
     if (event.type !== midi.MidiEventType.NoteOn) continue;
-    const { channel, noteKey } = event as midi.NoteOnEvent;
+    const { channel, noteKey, tick } = event as midi.NoteOnEvent;
     if (!isPercussionChannel(channel)) continue;
-    const keys = keysByTrack.get(event.track) ?? new Set<number>();
-    keys.add(noteKey);
-    keysByTrack.set(event.track, keys);
+    const notes = notesByTrack.get(event.track) ?? new Map<number, Set<number>>();
+    const ticks = notes.get(noteKey) ?? new Set<number>();
+    ticks.add(tick);
+    notes.set(noteKey, ticks);
+    notesByTrack.set(event.track, notes);
   }
-  return keysByTrack;
+  return notesByTrack;
 }
 
 /**
- * The drum hits in a batch of events alphaTab reports as heard that the followed track plays.
- * Tracks that share a key cannot be told apart by what is heard.
+ * The drum hits in a batch of events alphaTab reports as heard that the followed track plays: its
+ * key at its tick. A note another drum track plays at the same tick and key is heard twice and
+ * lights the same piece twice.
  */
-export function drumHits(events: ReadonlyArray<midi.MidiEvent>, trackKeys: ReadonlySet<number> | undefined): midi.NoteOnEvent[] {
+export function drumHits(events: ReadonlyArray<midi.MidiEvent>, trackNotes: TrackNotes | undefined): midi.NoteOnEvent[] {
   const hits: midi.NoteOnEvent[] = [];
-  if (!trackKeys) return hits;
+  if (!trackNotes) return hits;
   for (const event of events) {
     if (event.type !== midi.MidiEventType.NoteOn) continue;
     const noteOn = event as midi.NoteOnEvent;
-    if (isPercussionChannel(noteOn.channel) && trackKeys.has(noteOn.noteKey)) hits.push(noteOn);
+    if (isPercussionChannel(noteOn.channel) && trackNotes.get(noteOn.noteKey)?.has(noteOn.tick)) hits.push(noteOn);
   }
   return hits;
 }
