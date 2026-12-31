@@ -54,14 +54,17 @@ describe('loop bars', () => {
 
   it('never lets From pass To or To pass From, and keeps both inside the file', () => {
     const { practice } = practiceWithFourBars();
-    practice.setLoopFrom(3);
-    expect([practice.loopFrom.value, practice.loopTo.value]).toEqual([3, 4]);
+    const bars = () => [practice.loopFrom.value, practice.loopTo.value];
     practice.setLoopTo(2);
-    expect([practice.loopFrom.value, practice.loopTo.value]).toEqual([2, 2]);
+    expect(bars()).toEqual([1, 2]);
+    practice.setLoopFrom(3);
+    expect(bars()).toEqual([3, 3]);
+    practice.setLoopTo(1);
+    expect(bars()).toEqual([1, 1]);
     practice.setLoopTo(99);
-    expect(practice.loopTo.value).toBe(4);
+    expect(bars()).toEqual([1, 4]);
     practice.setLoopFrom(0);
-    expect(practice.loopFrom.value).toBe(1);
+    expect(bars()).toEqual([1, 4]);
   });
 
   it('does nothing before a file with bars is open', () => {
