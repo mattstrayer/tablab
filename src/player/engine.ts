@@ -68,8 +68,8 @@ export class KitlightEngine {
   openBytes(name: string, bytes: Uint8Array): void {
     this._pending = { name, bytes };
     this._events.onMessage(null);
-    const accepted = this._api.load(bytes);
-    if (!accepted) this._failLoad(name);
+    // A file alphaTab cannot read arrives through the error event, handled in _onError.
+    this._api.load(bytes);
   }
 
   selectTrack(trackIndex: number): void {
@@ -177,10 +177,5 @@ export class KitlightEngine {
     const name = this._pending?.name;
     this._pending = null;
     this._events.onMessage(name ? unreadableFileMessage(name) : 'Kitlight hit a problem drawing this tab.');
-  }
-
-  private _failLoad(name: string): void {
-    this._pending = null;
-    this._events.onMessage(unreadableFileMessage(name));
   }
 }
