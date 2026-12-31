@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { formatClock, usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
+import DrumKit from './kit/DrumKit.vue';
 
 const host = ref<HTMLElement | null>(null);
 const viewport = ref<HTMLElement | null>(null);
@@ -86,6 +87,8 @@ function onTrackChange(event: Event): void {
       </div>
       <div v-if="dragging" class="drop-overlay" aria-hidden="true">Drop a tab file to open it</div>
     </main>
+
+    <DrumKit v-if="player.kitVisible.value" :pieces="player.kit.pieces" :others="player.kit.others.value" />
 
     <footer class="transport">
       <button

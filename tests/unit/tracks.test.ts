@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importer } from '@coderline/alphatab';
-import { defaultTrackIndex, trackChoices } from '../../src/player/tracks';
+import { articulationNames, defaultTrackIndex, trackChoices } from '../../src/player/tracks';
 import { loadFixture } from './fixtures';
 
 // Task goal (2): the first percussion track is shown by default; the picker lists the others.
@@ -51,5 +51,15 @@ describe('choosing the drum track', () => {
     const choices = trackChoices([{ index: 0, name: '  ', staves: [{ isPercussion: false }] }]);
 
     expect(choices[0].label).toBe('Track 1');
+  });
+});
+
+// Task goal (5): a drum note the kit cannot draw keeps the name its file gives it.
+describe('the names a file gives its drum notes', () => {
+  it('lists the first articulation of each output MIDI number in alphaTab\'s Percussion.gp sample', () => {
+    const names = articulationNames(loadFixture('Percussion.gp').tracks[0]);
+
+    expect(names.get(38)).toBe('Snare (hit)');
+    expect(names.get(56)).toBe('Cowbell low (hit)');
   });
 });

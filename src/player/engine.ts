@@ -3,13 +3,15 @@ import {
   LayoutMode,
   PlayerMode,
   PlayerOutputMode,
+  midi,
   synth,
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
+import { drumHitKeys, percussionKeysByTrack } from '../kit/drumHits';
 import { OutputWatchdog } from './outputWatchdog';
 import { unreadableFileMessage } from './tabFiles';
-import { defaultTrackIndex, trackChoices, type TrackChoice } from './tracks';
+import { articulationNames, defaultTrackIndex, isPercussionTrack, trackChoices, type TrackChoice } from './tracks';
 
 export type SoundState = 'idle' | 'loading' | 'ready' | 'failed';
 export type AudioOutput = 'worklet' | 'script-processor';
@@ -17,6 +19,10 @@ export type AudioOutput = 'worklet' | 'script-processor';
 export interface EngineEvents {
   onScore(info: { name: string; tracks: TrackChoice[]; selectedTrack: number }): void;
   onTrackSelected(trackIndex: number): void;
+  /** The drum track the kit follows, with the names it gives its articulations by note key; null when the selected track is not percussion. */
+  onKitTrack(kit: { fileNames: ReadonlyMap<number, string> } | null): void;
+  /** Note keys of the drum hits the visitor is hearing now, for the selected track. */
+  onDrumHits(noteKeys: number[]): void;
   onPlaying(playing: boolean): void;
   onPosition(currentMs: number, endMs: number): void;
   onSound(state: SoundState): void;
@@ -41,6 +47,8 @@ export class KitlightEngine {
   private _soundReady = false;
   private _pending: { name: string; bytes: Uint8Array } | null = null;
   private _current: { name: string; bytes: Uint8Array | null } = { name: DEMO_GROOVE_NAME, bytes: null };
+  private _selectedTrack = -1;
+  private _drumKeysByTrack = new Map<number, Set<number>>();
   private _destroyed = false;
 
   constructor(
@@ -71,6 +79,7 @@ export class KitlightEngine {
     const track = this._api.score?.tracks[trackIndex];
     if (!track) return;
     this._api.renderTracks([track]);
+    this._followTrack(track);
     this._events.onTrackSelected(trackIndex);
   }
 
@@ -106,6 +115,13 @@ export class KitlightEngine {
     });
     this._api = api;
 
+    api.midiLoad.on((file) => (this._drumKeysByTrack = percussionKeysByTrack(file)));
+    // Only note-on events are wanted; the player reports them as the visitor hears them.
+    api.midiEventsPlayedFilter = [midi.MidiEventType.NoteOn];
+    api.midiEventsPlayed.on((e) => {
+      const keys = drumHitKeys(e.events, this._drumKeysByTrack.get(this._selectedTrack));
+      if (keys.length > 0) this._events.onDrumHits(keys);
+    });
     api.scoreLoaded.on((score) => this._onScoreLoaded(score));
     api.error.on(() => this._onError());
     api.playerReady.on(() => {
@@ -164,8 +180,15 @@ export class KitlightEngine {
     const name = this._current.name;
     const selected = defaultTrackIndex(score.tracks);
     this._events.onScore({ name, tracks: trackChoices(score.tracks), selectedTrack: selected });
+    this._followTrack(score.tracks[selected]);
     // api.load and api.tex draw the first track; switch to the drums when they are elsewhere.
     if (selected !== 0) this._api.renderTracks([score.tracks[selected]]);
+  }
+
+  /** Points the kit at the track that is now drawn; it shows only for a percussion track. */
+  private _followTrack(track: model.Track): void {
+    this._selectedTrack = track.index;
+    this._events.onKitTrack(isPercussionTrack(track) ? { fileNames: articulationNames(track) } : null);
   }
 
   private _onError(): void {

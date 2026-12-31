@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
+import { createKitLights } from '../kit/kitLights';
 import { KitlightEngine, type AudioOutput, type SoundState } from './engine';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
@@ -21,6 +22,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const sound = ref<SoundState>('idle');
   const audioOutput = ref<AudioOutput>('worklet');
   const message = ref<string | null>(null);
+  const kitVisible = ref(false);
+  const kit = createKitLights();
 
   let engine: KitlightEngine | null = null;
 
@@ -34,6 +37,11 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
         positionMs.value = 0;
       },
       onTrackSelected: (index) => (selectedTrack.value = index),
+      onKitTrack(info) {
+        kitVisible.value = info !== null;
+        kit.reset(info?.fileNames);
+      },
+      onDrumHits: (keys) => kit.hitKeys(keys),
       onPlaying: (value) => (playing.value = value),
       onPosition(current, end) {
         positionMs.value = current;
@@ -47,7 +55,10 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     requestAnimationFrame(() => requestAnimationFrame(() => engine?.loadSoundFont()));
   });
 
-  onBeforeUnmount(() => engine?.destroy());
+  onBeforeUnmount(() => {
+    engine?.destroy();
+    kit.dispose();
+  });
 
   async function openFile(file: File): Promise<void> {
     try {
@@ -67,6 +78,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     sound,
     audioOutput,
     message,
+    kit,
+    kitVisible,
     openFile,
     selectTrack: (index: number) => engine?.selectTrack(index),
     playPause: () => engine?.playPause(),
