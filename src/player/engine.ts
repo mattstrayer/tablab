@@ -13,6 +13,7 @@ import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
 import { QUARTER_NOTE_TICKS, drumTabOf, type DrumTab, type TabCursor } from '../tab/drumTab';
+import { IdleAudio } from './idleAudio';
 import { OutputWatchdog } from './outputWatchdog';
 import { unreadableFileMessage } from './tabFiles';
 import { articulationNames, defaultTrackIndex, isPercussionTrack, trackChoices, type TrackChoice } from './tracks';
@@ -63,6 +64,10 @@ const RANGE_END_MARGIN_TICKS = 50;
 // Long enough for a phone to decode the sound font, short enough that a silent page is not left waiting.
 const WORKLET_TIMEOUT_MS = 6000;
 
+// How long the audio keeps running after playback stops: longer than a pause in practice usually lasts,
+// so playing on needs no resume (see IdleAudio), and a longer pause still frees the audio device.
+const IDLE_SUSPEND_MS = 30_000;
+
 /**
  * The only module that talks to alphaTab. It draws the selected track, plays it with
  * alphaTab's synthesizer and reports state through `EngineEvents`.
@@ -70,6 +75,7 @@ const WORKLET_TIMEOUT_MS = 6000;
 export class KitlightEngine {
   private _api!: AlphaTabApi;
   private _watchdog!: OutputWatchdog;
+  private _idleAudio!: IdleAudio;
   private _soundFontRequested = false;
   private _soundBytes: Uint8Array | null = null;
   private _soundReady = false;
@@ -124,6 +130,8 @@ export class KitlightEngine {
   }
 
   playPause(): void {
+    // Resumed inside the press itself: some browsers allow a resume only there.
+    if (this._api.playerState !== synth.PlayerState.Playing) this._idleAudio.playing();
     this._api.playPause();
   }
 
@@ -183,6 +191,7 @@ export class KitlightEngine {
   destroy(): void {
     this._destroyed = true;
     this._watchdog.dispose();
+    this._idleAudio.dispose();
     this._api.destroy();
   }
 
@@ -209,6 +218,7 @@ export class KitlightEngine {
       },
     });
     this._api = api;
+    this._idleAudio = new IdleAudio(() => audioContextOf(api), IDLE_SUSPEND_MS);
     this._applyPractice();
 
     api.midiLoad.on((file) => {
@@ -232,7 +242,12 @@ export class KitlightEngine {
       this._soundReady = true;
       this._events.onSound('ready');
     });
-    api.playerStateChanged.on((e) => this._events.onPlaying(e.state === synth.PlayerState.Playing));
+    api.playerStateChanged.on((e) => {
+      const playing = e.state === synth.PlayerState.Playing;
+      if (playing) this._idleAudio.playing();
+      else this._idleAudio.stopped();
+      this._events.onPlaying(playing);
+    });
     api.playerPositionChanged.on((e) => {
       this._events.onPosition(e.currentTime, e.endTime);
       const place = barPlaceAtTick(this._barSpans(), e.currentTick);
@@ -313,6 +328,7 @@ export class KitlightEngine {
   private _fallBackToScriptProcessor(): void {
     if (this._destroyed || this._soundReady) return;
     this._resumeAt = this._api.tickPosition;
+    this._idleAudio.dispose();
     this._api.destroy();
     this._create('script-processor');
     this._loadCurrent();
@@ -411,4 +427,10 @@ export class KitlightEngine {
     this._pending = null;
     this._events.onMessage(name ? unreadableFileMessage(name) : 'Kitlight hit a problem drawing this tab.');
   }
+}
+
+/** The audio context of the player's Web Audio output. Once it is read, alphaTab no longer suspends the context itself. */
+function audioContextOf(api: AlphaTabApi): AudioContext | null {
+  const output = api.player?.output;
+  return output && 'context' in output ? (output as synth.IWebAudioSynthOutput).context : null;
 }

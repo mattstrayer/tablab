@@ -163,3 +163,39 @@ test('the ScriptProcessor fallback keeps the chosen track, bar and loop', async 
   await expect.poll(positionMs(page), { timeout: 5000 }).toBeLessThan(1000);
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
+
+// Bug fix: alphaTab suspends the audio 250 ms after a pause, and Play pressed while the browser was still
+// carrying out that suspend found the audio reading 'running', so no resume was sent; the suspend then went
+// through and playback stood still with no sound (seen in Firefox). Here the audio reads 'running' for 2 s
+// after each suspend, as a slow suspend would.
+test('plays again when Play is pressed a moment after a pause', async ({ page }) => {
+  await page.addInitScript(() => {
+    const readState = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+    const suspending = new WeakSet<BaseAudioContext>();
+    Object.defineProperty(BaseAudioContext.prototype, 'state', {
+      configurable: true,
+      get(this: BaseAudioContext) {
+        return suspending.has(this) ? 'running' : readState.call(this);
+      },
+    });
+    const suspend = AudioContext.prototype.suspend;
+    AudioContext.prototype.suspend = function (this: AudioContext) {
+      suspending.add(this);
+      setTimeout(() => suspending.delete(this), 2000);
+      return suspend.call(this);
+    };
+  });
+  await page.goto('/');
+  const play = page.getByTestId('play-button');
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  await play.click();
+  await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(1000);
+  await play.click();
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'false');
+  // Play comes after alphaTab's 250 ms suspend point and well inside the 2 s the suspend reads 'running'.
+  await page.waitForTimeout(600);
+
+  const pausedAt = await positionMs(page)();
+  await play.click();
+  await expect.poll(positionMs(page), { timeout: 10_000 }).toBeGreaterThan(pausedAt + 1000);
+});
