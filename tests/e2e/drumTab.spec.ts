@@ -1,0 +1,182 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+// Task goal: alphaTab 1.10 draws a percussion track as notation only, so Kitlight draws a drum tab view
+// beside it that follows playback.
+
+type Box = { x: number; y: number; width: number; height: number };
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('element has no box');
+  return box;
+}
+
+const tab = (page: Page) => page.getByTestId('drum-tab');
+const cursor = (page: Page) => page.getByTestId('tab-cursor');
+const cursorX = (page: Page) => async () => (await boxOf(cursor(page))).x;
+const lineCodes = (page: Page) => page.getByTestId('tab-line').allTextContents();
+
+async function waitForSound(page: Page): Promise<void> {
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+}
+
+async function open(page: Page, fixture: string): Promise<void> {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(`tests/fixtures/${fixture}`);
+  await expect(page.getByTestId('file-name')).toHaveText(fixture);
+  await waitForSound(page);
+}
+
+test('draws the demo groove as a drum tab beside the notation, a letter for every hit', async ({ page }) => {
+  await page.goto('/');
+  await expect(tab(page)).toBeVisible();
+
+  expect(await lineCodes(page)).toEqual(['CC', 'HH', 'SD', 'T1', 'T2', 'FT', 'BD']);
+  // The groove has 53 drum notes, no two of them on the same line at the same moment.
+  await expect(page.getByTestId('tab-mark')).toHaveCount(53);
+
+  // Each letter sits on its own line, and later hits of a bar are further right.
+  const marks = await page.getByTestId('tab-mark').evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { bar: Number(element.getAttribute('data-bar')), tick: Number(element.getAttribute('data-tick')), line: element.getAttribute('data-line')!, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }),
+  );
+  const lineY = new Map<string, number>();
+  for (const label of await page.getByTestId('tab-line').evaluateAll((elements) =>
+    elements.map((element) => ({ line: element.getAttribute('data-line')!, y: element.getBoundingClientRect().y + element.getBoundingClientRect().height / 2 })),
+  )) {
+    lineY.set(label.line, label.y);
+  }
+  for (const mark of marks) expect(Math.abs(mark.y - lineY.get(mark.line)!), `${mark.line} at bar ${mark.bar} tick ${mark.tick}`).toBeLessThan(3);
+  const inTimeOrder = [...marks].sort((a, b) => a.bar - b.bar || a.tick - b.tick);
+  for (let index = 1; index < inTimeOrder.length; index++) {
+    const [before, after] = [inTimeOrder[index - 1], inTimeOrder[index]];
+    if (after.bar !== before.bar || after.tick !== before.tick) expect(after.x, `bar ${after.bar} tick ${after.tick}`).toBeGreaterThan(before.x + 10);
+  }
+
+  const score = await boxOf(page.getByTestId('score'));
+  const drawn = await boxOf(tab(page));
+  expect(drawn.x, 'to the right of the notation').toBeGreaterThanOrEqual(score.x + score.width);
+  expect(drawn.y).toBeCloseTo(score.y, 0);
+  expect(drawn.height).toBeCloseTo(score.height, 0);
+});
+
+test('the cursor moves with playback, shades the playing bar, lights the hits under it and stops on pause', async ({ page }) => {
+  await page.goto('/');
+  await waitForSound(page);
+  await expect(cursor(page)).toHaveAttribute('data-bar', '1');
+  const start = await cursorX(page)();
+
+  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+
+  // The lit letters change with each beat; collect what lights over the first two bars.
+  const lit = new Set<string>();
+  await expect
+    .poll(
+      async () => {
+        for (const line of await page.getByTestId('tab-lit-mark').evaluateAll((marks) => marks.map((mark) => mark.getAttribute('data-line')))) {
+          lit.add(line!);
+        }
+        return [...lit].sort();
+      },
+      { timeout: 20_000, intervals: [50] },
+    )
+    .toEqual(expect.arrayContaining(['crash2', 'hihat', 'kick', 'snare']));
+
+  await expect(cursor(page)).toHaveAttribute('data-bar', '2', { timeout: 20_000 });
+  await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '2');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  expect(await cursorX(page)()).toBeGreaterThan(start);
+
+  // The cursor glides between the player's position reports, which come about every 64 ms: over
+  // 400 ms of frames it takes far more places than the six or seven the reports alone would give it.
+  const places = await cursor(page).evaluate(
+    (element) =>
+      new Promise<number>((resolve) => {
+        const seen = new Set<number>();
+        const started = performance.now();
+        const frame = (now: number) => {
+          seen.add(Math.round(element.getBoundingClientRect().x * 10));
+          if (now - started < 400) requestAnimationFrame(frame);
+          else resolve(seen.size);
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+  expect(places).toBeGreaterThan(12);
+
+  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'false');
+  await page.waitForTimeout(300);
+  const paused = await cursorX(page)();
+  await page.waitForTimeout(700);
+  expect(await cursorX(page)()).toBe(paused);
+});
+
+test('a loop sends the cursor back to the first looped bar', async ({ page }) => {
+  await page.goto('/');
+  await waitForSound(page);
+  await page.getByTestId('loop-from').fill('2');
+  await page.getByTestId('loop-from').press('Enter');
+  await page.getByTestId('loop-to').fill('2');
+  await page.getByTestId('loop-to').press('Enter');
+  await page.getByTestId('loop').click();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByTestId('play-button').click();
+  await expect(cursor(page)).toHaveAttribute('data-bar', '2', { timeout: 20_000 });
+  // Bar 2 lasts about 2.6 s at 92 BPM; within two passes the cursor's tick goes back to the start of the bar.
+  const ticks: number[] = [];
+  const bars = new Set<string>();
+  await expect
+    .poll(
+      async () => {
+        ticks.push(Number(await cursor(page).getAttribute('data-tick')));
+        bars.add((await cursor(page).getAttribute('data-bar'))!);
+        return ticks.some((tick, index) => index > 0 && tick < ticks[index - 1] - 1000);
+      },
+      { timeout: 20_000, intervals: [100] },
+    )
+    .toBe(true);
+  expect([...bars]).toEqual(['2']);
+});
+
+test('moving to a later bar scrolls the tab to show it', async ({ page }) => {
+  await open(page, 'Drums.gp5');
+  const scroller = tab(page).locator('.drum-tab-scroll');
+  expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth * 2)).toBe(true);
+  expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(0);
+
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  for (let step = 0; step < 11; step++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 12 / 17');
+  await expect(cursor(page)).toHaveAttribute('data-bar', '12');
+
+  // Settled once the smooth scroll is over: the playing bar lies in view, clear of the line names.
+  await expect
+    .poll(async () => {
+      const view = await boxOf(scroller);
+      const names = await boxOf(tab(page).locator('.drum-tab-labels'));
+      const bar = await boxOf(page.getByTestId('tab-playing-bar'));
+      return bar.x >= names.x + names.width - 1 && bar.x + bar.width <= view.x + view.width;
+    })
+    .toBe(true);
+});
+
+test('shows the tab for the drum track only, as the kit does', async ({ page }) => {
+  await open(page, 'guitar-and-drums.gp');
+  const picker = page.getByTestId('track-picker');
+  await expect(picker).toHaveValue('1');
+  await expect(tab(page)).toBeVisible();
+
+  await picker.selectOption('0');
+  await expect(tab(page)).toHaveCount(0);
+  // The notation takes the whole width back.
+  const stage = await boxOf(page.locator('.stage'));
+  expect((await boxOf(page.getByTestId('score'))).width).toBeGreaterThan(stage.width * 0.9);
+
+  await picker.selectOption('1');
+  await expect(tab(page)).toBeVisible();
+});

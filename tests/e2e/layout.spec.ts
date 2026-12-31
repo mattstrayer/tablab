@@ -24,7 +24,7 @@ const pageScrolls = (page: Page) =>
   });
 
 // Task goal (1): on a desktop, a top bar (name, Open tab file, file name, track picker), the notation above,
-// the kit below and a transport bar, filling the window with no page scroll.
+// the kit below and a transport bar, filling the window with no page scroll. The drum tab task adds the tab beside the notation.
 for (const size of [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
@@ -69,6 +69,15 @@ for (const size of [
     // On a desktop the notation wraps onto the page instead of running off to the side.
     const scoreBox = page.getByTestId('score');
     expect(await scoreBox.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+    // Drum tab task goal: the drum track's tab sits beside the notation, every line of it in view.
+    const tab = await boxOf(page.getByTestId('drum-tab'));
+    expect(tab.x).toBeGreaterThanOrEqual(score.x + score.width);
+    expect(tab.y).toBeCloseTo(score.y, 0);
+    expect(tab.y + tab.height).toBeCloseTo(score.y + score.height, 0);
+    expect(tab.x + tab.width).toBeLessThanOrEqual(size.width);
+    const tabScroll = page.getByTestId('drum-tab').locator('.drum-tab-scroll');
+    expect(await tabScroll.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
   });
 }
 

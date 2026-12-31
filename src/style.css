@@ -169,6 +169,13 @@ input:disabled {
   padding: 12px 16px;
 }
 
+/* A drum track's tab sits beside its notation; the kit below keeps its size. */
+.stage.with-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
 .score-viewport {
   height: 100%;
   overflow: auto;
@@ -220,7 +227,8 @@ input:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-.more-button {
+.more-button,
+.tab-toggle {
   display: none;
 }
 
@@ -282,6 +290,10 @@ input:disabled {
     padding: 6px 12px;
   }
 
+  .stage.with-tab {
+    gap: 8px;
+  }
+
   .kit-other {
     display: none;
   }
@@ -316,6 +328,20 @@ input:disabled {
 
 .app[data-layout='phone'] .score-viewport {
   overflow-y: hidden;
+}
+
+/* Upright, the phone has room for one of the two: the notation, or the tab laid over it. */
+.app[data-layout='phone'] .stage.with-tab {
+  display: block;
+}
+
+.app[data-layout='phone'] .stage.tab-on-top .drum-tab {
+  position: absolute;
+  inset: 8px;
+}
+
+.app[data-layout='phone'] .stage.tab-on-top .score-viewport {
+  visibility: hidden;
 }
 
 .app[data-layout='phone'] .button,
@@ -386,13 +412,18 @@ input:disabled {
   min-width: 11rem;
 }
 
-.app[data-layout='phone'] .more-button {
+.app[data-layout='phone'] .tab-toggle {
   display: inline-block;
   order: 8;
 }
 
-.app[data-layout='phone'] .sound-status {
+.app[data-layout='phone'] .more-button {
+  display: inline-block;
   order: 9;
+}
+
+.app[data-layout='phone'] .sound-status {
+  order: 10;
   flex: 1 1 100%;
   margin: 0;
   font-size: 0.85rem;

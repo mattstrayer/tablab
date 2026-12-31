@@ -3,7 +3,12 @@ import { computed, ref } from 'vue';
 import { formatClock, type PlayerState } from './player/usePlayer';
 import { SPEED_MAX_PERCENT, SPEED_MIN_PERCENT, SPEED_STEP_PERCENT } from './practice/settings';
 
-const props = defineProps<{ player: PlayerState }>();
+const props = defineProps<{
+  player: PlayerState;
+  /** On an upright phone, whether the drum tab is shown in place of the notation. */
+  tabShown: boolean;
+}>();
+defineEmits<{ 'toggle-tab': [] }>();
 
 const practice = props.player.practice;
 const settings = practice.settings;
@@ -97,6 +102,16 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
         :aria-pressed="practice.loopOn.value"
         @click="practice.toggleLoop()"
       >Loop</button>
+
+      <button
+        v-if="player.drumTab.value"
+        type="button"
+        class="button toggle tab-toggle"
+        data-testid="show-tab"
+        aria-label="Drum tab"
+        :aria-pressed="tabShown"
+        @click="$emit('toggle-tab')"
+      >Tab</button>
 
       <button
         type="button"

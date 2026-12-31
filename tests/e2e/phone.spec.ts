@@ -163,6 +163,40 @@ test('portrait: the top bar keeps the name, Open tab file, the file name and the
   expect(await pageScrolls(page)).toBe(false);
 });
 
+// Drum tab task goal: an upright phone has room for the notation or the drum tab; the Tab button switches between them.
+test('portrait: the Tab button lays the drum tab over the notation and back', async ({ page }) => {
+  await openPhone(page);
+  const show = page.getByTestId('show-tab');
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('drum-tab')).toHaveCount(0);
+  const score = await boxOf(page.getByTestId('score'));
+  const kit = await boxOf(page.getByTestId('kit'));
+  const button = await boxOf(show);
+  expect(button.width).toBeGreaterThanOrEqual(44);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  expect(button.x + button.width).toBeLessThanOrEqual(393);
+
+  await show.tap();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  const tab = await boxOf(page.getByTestId('drum-tab'));
+  expect(tab.x).toBeCloseTo(score.x, 0);
+  expect(tab.y).toBeCloseTo(score.y, 0);
+  expect(tab.width).toBeCloseTo(score.width, 0);
+  expect(tab.height).toBeCloseTo(score.height, 0);
+  await expect(page.getByTestId('score')).toBeHidden();
+  // The notation keeps its place under the tab, so nothing else moves.
+  expect(await boxOf(page.getByTestId('score'))).toEqual(score);
+  expect(await boxOf(page.getByTestId('kit'))).toEqual(kit);
+  expect(await pageScrolls(page)).toBe(false);
+  const tabScroll = page.getByTestId('drum-tab').locator('.drum-tab-scroll');
+  expect(await tabScroll.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+
+  await show.tap();
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('drum-tab')).toHaveCount(0);
+  await expect(page.getByTestId('score')).toBeVisible();
+});
+
 // Task goal (2): landscape reuses the desktop arrangement.
 test('landscape: the desktop arrangement, with the notation, kit and transport all on screen', async ({ page }) => {
   await page.setViewportSize({ width: 852, height: 393 });
@@ -185,6 +219,13 @@ test('landscape: the desktop arrangement, with the notation, kit and transport a
   expect(await lineStartNumbers(page)()).toEqual(['1']);
   expect(await notationFitsItsBoxVertically(page)()).toBe(true);
   expect(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+  // Drum tab task goal: the tab sits beside the notation here too, with every line in view.
+  const tab = await boxOf(page.getByTestId('drum-tab'));
+  expect(tab.x).toBeGreaterThanOrEqual(score.x + score.width);
+  expect(tab.height).toBeCloseTo(score.height, 0);
+  const tabScroll = page.getByTestId('drum-tab').locator('.drum-tab-scroll');
+  expect(await tabScroll.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
 
   for (const testId of ['play-button', 'loop', 'metronome', 'slower', 'faster', 'count-in', 'loop-from', 'mute-drums', 'drums-volume']) {
     const box = await boxOf(page.getByTestId(testId));

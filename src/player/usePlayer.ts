@@ -1,10 +1,11 @@
-import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { createKitLights } from '../kit/kitLights';
 import type { AudioOutput, KitlightEngine, SoundState } from './engine';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
 import { browserStorage, createPractice } from '../practice/usePractice';
+import type { DrumTab, TabCursor } from '../tab/drumTab';
 
 export function formatClock(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -27,6 +28,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const hasDrums = ref(false);
   const hasBand = ref(false);
   const kit = createKitLights();
+  const drumTab = shallowRef<DrumTab | null>(null);
+  const tabCursor = shallowRef<TabCursor>({ barIndex: 0, tick: 0, ticksPerMs: 0 });
 
   let engine: KitlightEngine | null = null;
   let unmounted = false;
@@ -66,6 +69,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
         kitVisible.value = shown;
         kit.reset();
       },
+      onDrumTab: (tab) => (drumTab.value = tab),
+      onTabCursor: (cursor) => (tabCursor.value = cursor),
       onDrumHits: (lights) => kit.hit(lights),
       onPlaying: (value) => (playing.value = value),
       onPosition(current, end) {
@@ -111,6 +116,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     message,
     kit,
     kitVisible,
+    drumTab,
+    tabCursor,
     practice,
     hasDrums,
     hasBand,

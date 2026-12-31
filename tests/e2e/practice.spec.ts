@@ -75,17 +75,21 @@ test('loops the chosen bars and never plays past them', async ({ page }) => {
 // Task goal (3): selecting bars on the notation sets the loop.
 test('dragging across the notation selects the bars to loop', async ({ page }) => {
   await openApp(page);
+  // Bars 3 to 4 first, so both ends of the loop have to move to match the drag.
+  await setNumber(page, 'loop-from', 3);
+  await expect(page.getByTestId('loop-to')).toHaveValue('4');
   const score = (await page.locator('.score-host').boundingBox())!;
-  // The staff of the demo groove: bar 2 starts about 40% across the first system and bar 3 about 60% across.
+  // The notation shares the stage with the drum tab, so the first line of the demo groove holds
+  // bars 1 and 2: bar 1 ends a little past halfway across the box and bar 2 near its right edge.
   const y = score.y + 120;
-  await page.mouse.move(score.x + score.width * 0.4, y);
+  await page.mouse.move(score.x + score.width * 0.3, y);
   await page.mouse.down();
-  await page.mouse.move(score.x + score.width * 0.55, y, { steps: 8 });
+  await page.mouse.move(score.x + score.width * 0.75, y, { steps: 8 });
   await page.mouse.up();
 
   await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('loop-from')).toHaveValue('2');
-  await expect(page.getByTestId('loop-to')).toHaveValue('3');
+  await expect(page.getByTestId('loop-from')).toHaveValue('1');
+  await expect(page.getByTestId('loop-to')).toHaveValue('2');
 });
 
 // Task goal (3): a one-bar count-in.

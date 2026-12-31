@@ -6,6 +6,7 @@ import { usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
 import About from './About.vue';
 import DrumKit from './kit/DrumKit.vue';
+import DrumTab from './tab/DrumTab.vue';
 import TransportBar from './TransportBar.vue';
 
 const host = ref<HTMLElement | null>(null);
@@ -27,6 +28,8 @@ onMounted(() => {
 onUnmounted(() => window.removeEventListener('hashchange', readHash));
 
 const phone = usePhoneLayout();
+// An upright phone has room for the notation or the drum tab, not both; the visitor picks with the Tab button.
+const phoneShowsTab = ref(false);
 const short = useShortWindow();
 const player = usePlayer(host, viewport, computed(() => phone.value || short.value));
 const practice = player.practice;
@@ -106,16 +109,31 @@ function onTrackChange(event: Event): void {
       {{ player.message.value }}
     </p>
 
-    <main class="stage">
-      <div ref="viewport" class="score-viewport" data-testid="score">
+    <main
+      class="stage"
+      :class="{ 'with-tab': player.drumTab.value, 'tab-on-top': player.drumTab.value && phone && phoneShowsTab }"
+    >
+      <!-- Covered by the tab on a phone, the notation keeps its size, so alphaTab does not lay it out again. -->
+      <div
+        ref="viewport"
+        class="score-viewport"
+        data-testid="score"
+        :inert="Boolean(player.drumTab.value && phone && phoneShowsTab)"
+      >
         <div ref="host" class="score-host"></div>
       </div>
+      <DrumTab
+        v-if="player.drumTab.value && (!phone || phoneShowsTab)"
+        :tab="player.drumTab.value"
+        :cursor="player.tabCursor.value"
+        :playing="player.playing.value"
+      />
       <div v-if="dragging" class="drop-overlay" aria-hidden="true">Drop a tab file to open it</div>
     </main>
 
     <DrumKit v-if="player.kitVisible.value" :pieces="player.kit.pieces" :others="player.kit.others.value" />
 
-    <TransportBar :player="player" />
+    <TransportBar :player="player" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
 
     <About v-if="aboutOpen" />
   </div>

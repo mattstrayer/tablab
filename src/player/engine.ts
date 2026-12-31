@@ -10,8 +10,9 @@ import {
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
 import { drumHits, lightOfHit, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import type { KitLight } from '../kit/mapping';
-import { barAfterStep, barNumberAtTick, type BarRange, type BarSpan } from '../practice/bars';
+import { barAfterStep, barNumberAtTick, barPlaceAtTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
+import { QUARTER_NOTE_TICKS, drumTabOf, type DrumTab, type TabCursor } from '../tab/drumTab';
 import { OutputWatchdog } from './outputWatchdog';
 import { unreadableFileMessage } from './tabFiles';
 import { articulationNames, defaultTrackIndex, isPercussionTrack, trackChoices, type TrackChoice } from './tracks';
@@ -40,6 +41,10 @@ export interface EngineEvents {
   onTrackSelected(trackIndex: number): void;
   /** Whether the selected track is a percussion track, which the kit follows. */
   onKitTrack(shown: boolean): void;
+  /** The drum tab of the selected track; null when the selected track is not percussion. */
+  onDrumTab(tab: DrumTab | null): void;
+  /** Where playback is in the score, for the drum tab's cursor. */
+  onTabCursor(cursor: TabCursor): void;
   /** What the drum hits the visitor is hearing now light, for the selected track. */
   onDrumHits(lights: KitLight[]): void;
   onPlaying(playing: boolean): void;
@@ -215,7 +220,10 @@ export class KitlightEngine {
     api.playerStateChanged.on((e) => this._events.onPlaying(e.state === synth.PlayerState.Playing));
     api.playerPositionChanged.on((e) => {
       this._events.onPosition(e.currentTime, e.endTime);
-      this._setCurrentBar(barNumberAtTick(this._barSpans(), e.currentTick));
+      const place = barPlaceAtTick(this._barSpans(), e.currentTick);
+      this._setCurrentBar((place?.index ?? 0) + 1);
+      // modifiedTempo is quarter notes per minute with the playback speed applied.
+      if (place) this._events.onTabCursor({ barIndex: place.index, tick: place.tick, ticksPerMs: (e.modifiedTempo * QUARTER_NOTE_TICKS) / 60_000 });
     });
     api.playbackRangeChanged.on((e) => this._onRangeChanged(e.playbackRange));
   }
@@ -347,6 +355,7 @@ export class KitlightEngine {
     // A new score has no loop and starts every track at full volume, so the saved mix is applied to it here.
     this._loop = null;
     this._currentBar = 1;
+    this._events.onTabCursor({ barIndex: 0, tick: 0, ticksPerMs: 0 });
     this._applyMix();
     this._events.onScore({
       name,
@@ -361,12 +370,13 @@ export class KitlightEngine {
     if (selected !== 0) this._api.renderTracks([score.tracks[selected]]);
   }
 
-  /** Points the kit at the track that is now drawn; it shows only for a percussion track. */
+  /** Points the kit and the drum tab at the track that is now drawn; they show only for a percussion track. */
   private _followTrack(track: model.Track): void {
     this._selectedTrack = track.index;
     const drums = isPercussionTrack(track);
     this._fileNames = drums ? articulationNames(track) : new Map();
     this._events.onKitTrack(drums);
+    this._events.onDrumTab(drums ? drumTabOf(track, track.score.masterBars, this._fileNames) : null);
   }
 
   private _onError(): void {
