@@ -11,9 +11,13 @@ function collectPageErrors(page: Page): string[] {
 }
 
 // Task goals (1), (2), (7): open a Guitar Pro file, see the drum track chosen by default, see playback advance.
+// Task goal (1) also asks that nothing is sent to any server.
 test('opens a Guitar Pro file with guitar and drums, shows the drums, and plays', async ({ page }) => {
   const errors = collectPageErrors(page);
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(`${request.method()} ${request.url()}`));
   await page.goto('/');
+  const ownOrigin = new URL(page.url()).origin;
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
 
   await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
@@ -37,6 +41,12 @@ test('opens a Guitar Pro file with guitar and drums, shows the drums, and plays'
   await expect(drawn('gt')).toHaveCount(1);
   await expect(drawn('dr')).toHaveCount(0);
   expect(errors).toEqual([]);
+
+  const leaving = requests.filter((line) => {
+    const [method, url] = line.split(' ');
+    return method !== 'GET' || !url.startsWith(ownOrigin);
+  });
+  expect(leaving).toEqual([]);
 });
 
 // Task goal (1): a file can be dragged onto the page as well as picked.
