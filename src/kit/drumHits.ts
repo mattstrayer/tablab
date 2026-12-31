@@ -1,5 +1,5 @@
-import { midi, type model, type Settings } from '@coderline/alphatab';
-import { articulationLight, lightForNoteKey, type KitLight } from './mapping';
+import { midi, model, type Settings } from '@coderline/alphatab';
+import { lightForNoteKey, type KitLight } from './mapping';
 
 /** General MIDI reserves channel 10 (index 9) for percussion; alphaTab plays every drum track on it. */
 export const PERCUSSION_CHANNEL = 9;
@@ -38,6 +38,21 @@ export function drumHits(events: ReadonlyArray<midi.MidiEvent>, trackKeys: Reado
     if (isPercussionChannel(noteOn.channel) && trackKeys.has(noteOn.noteKey)) hits.push(noteOn);
   }
   return hits;
+}
+
+/**
+ * The light of an articulation that its output MIDI number does not give, or null when that number
+ * gives it. alphaTab's default kit plays Ride (edge) on key 51, the key of the bow; the cymbal-edge
+ * symbol its notation carries tells the edge apart. It lives here rather than in `mapping.ts`
+ * because it reads an alphaTab value, and the kit loads `mapping.ts` before alphaTab.
+ */
+export function articulationLight(
+  articulation: Pick<model.InstrumentArticulation, 'outputMidiNumber' | 'techniqueSymbol'>,
+): KitLight | null {
+  if (articulation.techniqueSymbol !== model.MusicFontSymbol.PictEdgeOfCymbal) return null;
+  const onKey = lightForNoteKey(articulation.outputMidiNumber);
+  if (onKey.kind !== 'piece' || onKey.piece !== 'ride' || onKey.state === 'edge') return null;
+  return { kind: 'piece', piece: 'ride', state: 'edge' };
 }
 
 /** Lights of single hits, by where the player reports them: their tick and note key. */

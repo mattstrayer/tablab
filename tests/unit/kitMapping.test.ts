@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { articulationLight, lightForNoteKey, type KitLight, type PieceId, type PieceState } from '../../src/kit/mapping';
+import { articulationLight } from '../../src/kit/drumHits';
+import { lightForNoteKey, type KitLight, type PieceId, type PieceState } from '../../src/kit/mapping';
 import { loadFixture } from './fixtures';
 
 const onKit = (piece: PieceId, state: PieceState): KitLight => ({ kind: 'piece', piece, state });
