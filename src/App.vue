@@ -93,7 +93,6 @@ function onTrackChange(event: Event): void {
         class="button primary"
         data-testid="play-button"
         :disabled="!canPlay"
-        :aria-label="player.playing.value ? 'Pause' : 'Play'"
         @click="player.playPause()"
       >
         {{ player.playing.value ? 'Pause' : 'Play' }}

@@ -24,12 +24,10 @@ export interface EngineEvents {
   onMessage(message: string | null): void;
 }
 
-export interface EngineOptions {
-  /** How long a worklet that has everything loaded may stay silent before the fallback. */
-  workletTimeoutMs?: number;
-}
-
 const SOUND_FONT_FILE = 'soundfont/default.sf3';
+
+// Long enough for a phone to decode the sound font, short enough that a silent page is not left waiting.
+const WORKLET_TIMEOUT_MS = 6000;
 
 /**
  * The only module that talks to alphaTab. It draws the selected track, plays it with
@@ -44,15 +42,12 @@ export class KitlightEngine {
   private _pending: { name: string; bytes: Uint8Array } | null = null;
   private _current: { name: string; bytes: Uint8Array | null } = { name: DEMO_GROOVE_NAME, bytes: null };
   private _destroyed = false;
-  private readonly _workletTimeoutMs: number;
 
   constructor(
     private readonly _host: HTMLElement,
     private readonly _viewport: HTMLElement,
     private readonly _events: EngineEvents,
-    options: EngineOptions = {},
   ) {
-    this._workletTimeoutMs = options.workletTimeoutMs ?? 6000;
     this._create('worklet');
     this._loadCurrent();
   }
@@ -91,7 +86,7 @@ export class KitlightEngine {
 
   private _create(output: AudioOutput): void {
     this._soundReady = false;
-    this._watchdog = new OutputWatchdog(this._workletTimeoutMs, () => this._fallBackToScriptProcessor());
+    this._watchdog = new OutputWatchdog(WORKLET_TIMEOUT_MS, () => this._fallBackToScriptProcessor());
     this._events.onAudioOutput(output);
 
     const api = new AlphaTabApi(this._host, {

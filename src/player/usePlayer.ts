@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
+import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { KitlightEngine, type AudioOutput, type SoundState } from './engine';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
@@ -11,7 +12,7 @@ export function formatClock(ms: number): string {
 }
 
 export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLElement | null>) {
-  const fileName = ref('Kitlight demo groove');
+  const fileName = ref(DEMO_GROOVE_NAME);
   const tracks = ref<TrackChoice[]>([]);
   const selectedTrack = ref(0);
   const playing = ref(false);
