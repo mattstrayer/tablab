@@ -1,0 +1,9 @@
+node_modules
+dist
+test-results
+playwright-report
+*.local
+.DS_Store
+# Copied from node_modules by the alphaTab Vite plugin on every build.
+public/font
+public/soundfont
