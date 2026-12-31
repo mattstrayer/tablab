@@ -3,6 +3,7 @@
 //   demo-groove.gp       the app's demo groove (one drum track)
 //   guitar-and-drums.gp  a guitar track first and the drum track second
 //   ride-groove.gp       a ride groove that plays the ride's bow, bell and edge, with a repeat and a simile bar
+//   ride-cymbal-2-groove.gp  the same kind of groove on Ride Cymbal 2 only: its middle, bell, edge and choke
 import { writeFileSync } from 'node:fs';
 import { importer, exporter } from '@coderline/alphatab';
 import { DEMO_GROOVE_TEX } from '../src/demo/demoGroove.ts';
@@ -39,6 +40,20 @@ const RIDE_GROOVE_TEX = `
 \\simile simple r |
 `;
 
+// alphaTab's default kit plays all four Ride Cymbal 2 articulations on key 59.
+const RIDE_CYMBAL_2_GROOVE_TEX = `
+\\title "Kitlight Ride Cymbal 2 sample"
+\\tempo 100
+\\track ("Drums" "dr")
+\\instrument percussion
+\\staff {score}
+\\clef neutral
+\\articulation defaults
+\\ts (4 4)
+:8 (kickhit ridemiddle2) ridemiddle2 (snarehit ridemiddle2) ridemiddle2 (kickhit ridemiddle2) ridebell2 (snarehit ridemiddle2) rideedge2 |
+(kickhit ridebell2) ridemiddle2 (snarehit ridemiddle2) ridemiddle2 (kickhit ridemiddle2) ridemiddle2 :4 (snarehit ridechoke2) |
+`;
+
 function write(name, tex) {
   const bytes = new exporter.Gp7Exporter().export(importer.ScoreLoader.loadAlphaTex(tex));
   writeFileSync(new URL(`../tests/fixtures/${name}`, import.meta.url), bytes);
@@ -48,3 +63,4 @@ function write(name, tex) {
 write('demo-groove.gp', DEMO_GROOVE_TEX);
 write('guitar-and-drums.gp', GUITAR_AND_DRUMS_TEX);
 write('ride-groove.gp', RIDE_GROOVE_TEX);
+write('ride-cymbal-2-groove.gp', RIDE_CYMBAL_2_GROOVE_TEX);

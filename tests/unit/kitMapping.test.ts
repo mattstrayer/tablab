@@ -74,6 +74,7 @@ describe('percussion the kit has no piece for', () => {
 // Task goal (3): Guitar Pro 7 and 8 articulations map through their output MIDI number.
 // Task goal (7): the mapping is tested over alphaTab's sample files Drums.gp5 and Percussion.gp.
 // Ride edge: Ride (edge) plays key 51, the bow's, and lights the edge by its cymbal-edge symbol.
+// Ride Cymbal 2: its middle, bell and choke play key 59, the edge's, and light the bow and bell by their noteheads.
 describe("the articulations of alphaTab's Percussion.gp sample", () => {
   // Percussion.gp lists the full Guitar Pro 7 default kit on each of its three tracks.
   // Each articulation that lands on the kit, as "element / name"; every other one belongs to the "other" strip.
@@ -103,9 +104,9 @@ describe("the articulations of alphaTab's Percussion.gp sample", () => {
     'Ride / Ride (choke)': onKit('ride', 'bow'),
     'Ride / Ride (bell)': onKit('ride', 'bell'),
     'Ride Cymbal 2 / Ride (edge)': onKit('ride', 'edge'),
-    'Ride Cymbal 2 / Ride (middle)': onKit('ride', 'edge'),
-    'Ride Cymbal 2 / Ride (bell)': onKit('ride', 'edge'),
-    'Ride Cymbal 2 / Ride (choke)': onKit('ride', 'edge'),
+    'Ride Cymbal 2 / Ride (middle)': onKit('ride', 'bow'),
+    'Ride Cymbal 2 / Ride (bell)': onKit('ride', 'bell'),
+    'Ride Cymbal 2 / Ride (choke)': onKit('ride', 'bow'),
     'Bell Tree / Bell Tree (hit)': onKit('ride', 'bell'),
     'Bell Tree / Bell Tree (return)': onKit('ride', 'bell'),
     'Jingle Bell / Jingle Bell (hit)': onKit('ride', 'bell'),
@@ -129,7 +130,7 @@ describe("the articulations of alphaTab's Percussion.gp sample", () => {
     expect(articulations).toHaveLength(95);
   });
 
-  it('lights the piece of every articulation that is on the kit, through its output MIDI number or its edge symbol', () => {
+  it('lights the piece of every articulation that is on the kit, through its output MIDI number or its ride notation', () => {
     const found: Record<string, KitLight> = {};
     for (const articulation of articulations) {
       const light = articulationLight(articulation) ?? lightForNoteKey(articulation.outputMidiNumber);

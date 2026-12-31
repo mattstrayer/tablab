@@ -1,5 +1,5 @@
 import { midi, model, type Settings } from '@coderline/alphatab';
-import { lightForNoteKey, type KitLight } from './mapping';
+import { lightForNoteKey, type KitLight, type PieceState } from './mapping';
 
 /** General MIDI reserves channel 10 (index 9) for percussion; alphaTab plays every drum track on it. */
 export const PERCUSSION_CHANNEL = 9;
@@ -42,17 +42,30 @@ export function drumHits(events: ReadonlyArray<midi.MidiEvent>, trackKeys: Reado
 
 /**
  * The light of an articulation that its output MIDI number does not give, or null when that number
- * gives it. alphaTab's default kit plays Ride (edge) on key 51, the key of the bow; the cymbal-edge
- * symbol its notation carries tells the edge apart. It lives here rather than in `mapping.ts`
- * because it reads an alphaTab value, and the kit loads `mapping.ts` before alphaTab.
+ * gives it. alphaTab's default kit plays some ride strokes on the key of another: Ride (edge) on
+ * key 51, the bow's, and all four Ride Cymbal 2 articulations on key 59, which the kit lights as the
+ * edge. Their notation tells the stroke apart. It lives here rather than in `mapping.ts` because it
+ * reads alphaTab values, and the kit loads `mapping.ts` before alphaTab.
  */
 export function articulationLight(
-  articulation: Pick<model.InstrumentArticulation, 'outputMidiNumber' | 'techniqueSymbol'>,
+  articulation: Pick<model.InstrumentArticulation, 'outputMidiNumber' | 'techniqueSymbol' | 'noteHeadDefault'>,
 ): KitLight | null {
-  if (articulation.techniqueSymbol !== model.MusicFontSymbol.PictEdgeOfCymbal) return null;
   const onKey = lightForNoteKey(articulation.outputMidiNumber);
-  if (onKey.kind !== 'piece' || onKey.piece !== 'ride' || onKey.state === 'edge') return null;
-  return { kind: 'piece', piece: 'ride', state: 'edge' };
+  if (onKey.kind !== 'piece' || onKey.piece !== 'ride') return null;
+  const stroke = rideStroke(articulation);
+  return stroke && stroke !== onKey.state ? { kind: 'piece', piece: 'ride', state: stroke } : null;
+}
+
+/**
+ * The ride stroke drum notation marks: the cymbal-edge symbol the edge, a diamond notehead the bell
+ * and a cross notehead the bow. Null for a notehead that marks none, such as the plain one alphaTab
+ * gives a MusicXML instrument or the bell tree on the bell's key, which then keeps its key's light.
+ */
+function rideStroke(articulation: Pick<model.InstrumentArticulation, 'techniqueSymbol' | 'noteHeadDefault'>): PieceState | null {
+  if (articulation.techniqueSymbol === model.MusicFontSymbol.PictEdgeOfCymbal) return 'edge';
+  if (articulation.noteHeadDefault === model.MusicFontSymbol.NoteheadDiamondWhite) return 'bell';
+  if (articulation.noteHeadDefault === model.MusicFontSymbol.NoteheadXBlack) return 'bow';
+  return null;
 }
 
 /** Lights of single hits, by where the player reports them: their tick and note key. */
@@ -69,11 +82,11 @@ interface Misread {
 /**
  * For each drum track, the light of every hit whose note key would light it wrong. A heard note-on
  * carries its key but not the articulation that played it, and alphaTab's default kit plays
- * Ride (edge) and Ride (middle) both on key 51. To tell them apart the MIDI file is generated once
- * more, as the player's own is, with each such articulation playing a key of its own (1, 2, ...)
- * and every other articulation of its track key 0. Where a note sounds does not depend on its key,
- * so each note-on of that file has the tick of the same note in the file the player plays, repeats
- * and simile bars included.
+ * Ride (edge) and Ride (middle) both on key 51, and every Ride Cymbal 2 stroke on key 59. To tell
+ * them apart the MIDI file is generated once more, as the player's own is, with each such
+ * articulation playing a key of its own (1, 2, ...) and every other articulation of its track key 0.
+ * Where a note sounds does not depend on its key, so each note-on of that file has the tick of the
+ * same note in the file the player plays, repeats and simile bars included.
  */
 export function tracedLightsByTrack(score: model.Score, settings: Settings): Map<number, TracedLights> {
   const traced = new Map<number, Misread[]>();

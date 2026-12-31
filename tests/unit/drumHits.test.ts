@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { midi, Settings } from '@coderline/alphatab';
-import { drumHits, lightOfHit, percussionKeysByTrack, tracedLightsByTrack } from '../../src/kit/drumHits';
+import { drumHits, lightOfHit, percussionKeysByTrack, tracedLightsByTrack, type TracedLights } from '../../src/kit/drumHits';
 import { lightForNoteKey } from '../../src/kit/mapping';
 import { heardNoteOns, loadFixture, midiFileOf } from './fixtures';
 
@@ -12,6 +12,12 @@ function litCounts(hits: midi.NoteOnEvent[]): Record<string, number> {
     counts[name] = (counts[name] ?? 0) + 1;
   }
   return counts;
+}
+
+function rideStatesOf(hits: midi.NoteOnEvent[], traced: TracedLights | undefined): string[] {
+  return hits
+    .map((hit) => lightOfHit(hit, traced, new Map()))
+    .flatMap((light) => (light.kind === 'piece' && light.piece === 'ride' ? [light.state] : []));
 }
 
 // Task goals (2) and (7): each drum hit comes from a note-on event alphaTab reports, and the
@@ -96,9 +102,7 @@ describe('the ride of the Kitlight ride sample', () => {
   const traced = tracedLightsByTrack(score, new Settings()).get(0);
 
   it('lights the edge for each Ride (edge) note and the bow or bell for the others, in the order they play', () => {
-    const rideStates = heard
-      .map((hit) => lightOfHit(hit, traced, new Map()))
-      .flatMap((light) => (light.kind === 'piece' && light.piece === 'ride' ? [light.state] : []));
+    const rideStates = rideStatesOf(heard, traced);
 
     // Written in the sample: bar 1 rides edge, bow x4, bell, bow x2 and bar 2 edge, bow x4, bell,
     // bow, edge. Both play twice, then a simile bar plays bar 2 once more.
@@ -112,6 +116,24 @@ describe('the ride of the Kitlight ride sample', () => {
       played.events.filter((event) => event.type === midi.MidiEventType.NoteOn).map((event) => (event as midi.NoteOnEvent).noteKey);
 
     expect(keysOf(midiFileOf(score))).toEqual(keysOf(file));
+  });
+});
+
+// Ride Cymbal 2: alphaTab's default kit plays all four Ride Cymbal 2 articulations on key 59, the
+// key the kit lights as the edge, and the kit still lights its middle and choke as the bow and its bell as the bell.
+describe('the ride of the Kitlight Ride Cymbal 2 sample', () => {
+  const score = loadFixture('ride-cymbal-2-groove.gp');
+  const file = midiFileOf(score);
+  const heard = drumHits(heardNoteOns(file), percussionKeysByTrack(file).get(0));
+
+  it('lights the bow, bell or edge each Ride Cymbal 2 note is written as, in the order they play', () => {
+    const rideStates = rideStatesOf(heard, tracedLightsByTrack(score, new Settings()).get(0));
+
+    // Written in the sample: bar 1 middle x5, bell, middle, edge and bar 2 bell, middle x5, choke.
+    expect(rideStates).toEqual([
+      ...['bow', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'edge'],
+      ...['bell', 'bow', 'bow', 'bow', 'bow', 'bow', 'bow'],
+    ]);
   });
 });
 
