@@ -1,0 +1,159 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installAudioMeter, peak } from './audioMeter';
+
+type Box = { x: number; y: number; width: number; height: number };
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('element has no box');
+  return box;
+}
+
+const pageScrolls = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.scrollingElement!;
+    return root.scrollHeight > window.innerHeight || root.scrollWidth > window.innerWidth;
+  });
+
+async function openPhone(page: Page): Promise<void> {
+  await installAudioMeter(page);
+  await page.goto('/');
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+}
+
+// Task goal (2): on a phone in portrait the notation is one horizontally scrolling line, the kit sits under it
+// and the transport has thumb-sized buttons.
+test('portrait: one scrolling line of notation, the kit under it, no page scroll', async ({ page }) => {
+  await openPhone(page);
+  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
+
+  const viewport = page.getByTestId('score');
+  const score = await boxOf(viewport);
+  const kit = await boxOf(page.getByTestId('kit'));
+  const transport = await boxOf(page.getByTestId('transport'));
+  expect(kit.y).toBeGreaterThanOrEqual(score.y + score.height);
+  expect(transport.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+  expect(transport.y + transport.height).toBeCloseTo(page.viewportSize()!.height, 0);
+  expect(await pageScrolls(page)).toBe(false);
+
+  // The demo groove has four bars. alphaTab numbers only the first bar of each line, and on this width a
+  // wrapped page would give every bar a line of its own; in the horizontal layout there is one line, numbered 1.
+  expect(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth * 1.5)).toBe(true);
+  expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+  const lineStarts = await page.locator('.score-host svg text').evaluateAll((texts) =>
+    texts.map((text) => text.textContent ?? '').filter((text) => /^\d+$/.test(text)),
+  );
+  expect(lineStarts).toEqual(['1']);
+});
+
+test('portrait: the transport buttons are thumb-sized', async ({ page }) => {
+  await openPhone(page);
+  // 44 CSS pixels is the smallest touch target Apple's guidelines ask for; WCAG 2.2 asks 24.
+  for (const testId of ['play-button', 'loop', 'metronome', 'slower', 'faster', 'more']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.width, `${testId} width`).toBeGreaterThanOrEqual(44);
+    expect(box.height, `${testId} height`).toBeGreaterThanOrEqual(44);
+  }
+  const play = await boxOf(page.getByTestId('play-button'));
+  const loop = await boxOf(page.getByTestId('loop'));
+  expect(play.height).toBeGreaterThan(loop.height);
+  for (const testId of ['play-button', 'loop', 'metronome', 'slower', 'faster', 'more']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.x + box.width, `${testId} inside the window`).toBeLessThanOrEqual(393);
+  }
+});
+
+test('portrait: the first row is Loop, Click, Play, slower, speed and faster, as drawn on the plan', async ({ page }) => {
+  await openPhone(page);
+  const order = ['loop', 'metronome', 'play-button', 'slower', 'speed-value', 'faster'];
+  const boxes = await Promise.all(order.map((testId) => boxOf(page.getByTestId(testId))));
+  for (let index = 1; index < boxes.length; index++) {
+    expect(boxes[index].x, order[index]).toBeGreaterThan(boxes[index - 1].x);
+    expect(Math.abs(boxes[index].y + boxes[index].height / 2 - (boxes[0].y + boxes[0].height / 2)), order[index]).toBeLessThan(30);
+  }
+});
+
+test('portrait: More opens the count-in, loop bars and volumes without moving the page', async ({ page }) => {
+  await openPhone(page);
+  const more = page.getByTestId('more');
+  const sheetControls = ['loop-from', 'loop-to', 'count-in', 'mute-drums', 'drums-volume'];
+  for (const testId of sheetControls) await expect(page.getByTestId(testId)).toBeHidden();
+  const before = await boxOf(page.getByTestId('kit'));
+
+  await more.tap();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  for (const testId of sheetControls) await expect(page.getByTestId(testId)).toBeVisible();
+  expect(await boxOf(page.getByTestId('kit'))).toEqual(before);
+  expect(await pageScrolls(page)).toBe(false);
+
+  // The controls in the sheet work by touch.
+  await page.getByTestId('count-in').tap();
+  await expect(page.getByTestId('count-in')).toHaveAttribute('aria-pressed', 'true');
+  for (const testId of ['count-in', 'mute-drums', 'loop-from', 'loop-to']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.height, testId).toBeGreaterThanOrEqual(44);
+  }
+
+  await more.tap();
+  await expect(page.getByTestId('count-in')).toBeHidden();
+});
+
+// Task goal (2)/(3): the phone plays by tap, and the notation follows the cursor sideways.
+test('portrait: nothing sounds before a tap, then Play starts the music and the line scrolls with it', async ({ page }) => {
+  await openPhone(page);
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'false');
+  expect(await peak(page)()).toBe(0);
+
+  await page.getByTestId('play-button').tap();
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+  const viewport = page.getByTestId('score');
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft), { timeout: 30_000 }).toBeGreaterThan(0);
+  expect(await peak(page)()).toBeGreaterThan(0.01);
+  await page.getByTestId('speed-value').scrollIntoViewIfNeeded();
+  await page.getByTestId('faster').tap();
+  await expect(page.getByTestId('speed-value')).toHaveText('105%');
+});
+
+test('portrait: the top bar keeps the name, Open tab file, the file name and the track picker on screen', async ({ page }) => {
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('track-picker')).toHaveValue('1');
+  for (const locator of [
+    page.getByRole('heading', { name: 'Kitlight' }),
+    page.getByRole('button', { name: 'Open tab file', exact: true }),
+    page.getByTestId('file-name'),
+    page.getByTestId('track-picker'),
+  ]) {
+    const box = await boxOf(locator);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(393);
+  }
+  expect(await pageScrolls(page)).toBe(false);
+});
+
+// Task goal (2): landscape reuses the desktop arrangement.
+test('landscape: the desktop arrangement, with the notation, kit and transport all on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 852, height: 393 });
+  await openPhone(page);
+  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'desktop');
+
+  const score = await boxOf(page.getByTestId('score'));
+  const kit = await boxOf(page.getByTestId('kit'));
+  const transport = await boxOf(page.getByTestId('transport'));
+  expect(score.height).toBeGreaterThan(90);
+  expect(kit.height).toBeGreaterThan(80);
+  expect(kit.y).toBeGreaterThanOrEqual(score.y + score.height);
+  expect(transport.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+  expect(transport.y + transport.height).toBeCloseTo(393, 0);
+  expect(await pageScrolls(page)).toBe(false);
+  for (const testId of ['play-button', 'loop', 'metronome', 'slower', 'faster', 'count-in', 'loop-from', 'mute-drums', 'drums-volume']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.x + box.width, testId).toBeLessThanOrEqual(852);
+    expect(box.y + box.height, testId).toBeLessThanOrEqual(393);
+  }
+
+  // Held upright again, the same page goes back to one scrolling line.
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
+});

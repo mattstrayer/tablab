@@ -11,7 +11,7 @@ pnpm install
 pnpm dev          # local dev server
 pnpm typecheck
 pnpm test         # Vitest unit tests
-pnpm test:e2e     # Playwright in Chromium, Firefox and WebKit (builds and serves the app)
+pnpm test:e2e     # Playwright: a desktop window in Chromium, Firefox and WebKit, and an iPhone-sized window in Chromium and WebKit (builds and serves the app)
 pnpm make-samples # rewrite the sample files in tests/fixtures from the demo groove
 ```
 
@@ -29,3 +29,11 @@ pnpm make-samples # rewrite the sample files in tests/fixtures from the demo gro
 - `src/kit/mapping.ts` turns a General MIDI note key into a piece and a state (open and closed hi-hat, ride bow, bell and edge, cross-stick). Guitar Pro 6 to 8 articulations play their output MIDI number, so the same table serves them. A key with no piece, such as the cowbell, is shown by name on the "other" strip.
 - `src/kit/drumHits.ts` keeps the heard hits of the followed track. alphaTab reports a heard event with the first track that used its channel and all drum tracks share channel 9, so each track's keys come from the MIDI file alphaTab generates (`midiLoad`). Two drum tracks that play the same key cannot be told apart.
 - `src/kit/kitLights.ts` holds which pieces are lit. A piece fades in over 150 ms (CSS in `DrumKit.vue`), stays lit for `LIT_HOLD_MS` after its latest hit and fades out. With reduced motion set, pieces light with no fade.
+
+## Practice controls and layout
+
+- `src/TransportBar.vue` holds the controls: play and pause, speed from 25% to 125% in steps of 5, a loop over a range of bars (the From and To bar fields, or a drag across the notation), a one-bar count-in, a metronome click, and separate volumes for the drums and for every other track, with a button that mutes the drums. A muted or silenced drum track still lights the kit, so a drummer can play along.
+- `src/practice/usePractice.ts` keeps their state. `src/practice/settings.ts` saves speed, count-in, click, the two volumes and the drum mute in local storage under `kitlight.practice.v1`; the loop, the open file and its name are never stored. `src/player/engine.ts` hands the state to alphaTab (`playbackSpeed`, `playbackRange` with `isLooping`, `countInVolume`, `metronomeVolume`, `changeTrackVolume`, `changeTrackMute`). A new score starts every track at full volume, so the engine applies the saved mix on each `scoreLoaded`.
+- Keyboard shortcuts, in `src/practice/shortcuts.ts`: Space plays and pauses, the arrow keys move by bar (inside the loop while one is set), L toggles the loop, minus and plus change the speed. A control that has focus keeps the keys it uses itself, and Ctrl, Command and Alt combinations stay with the browser.
+- Layout: a phone held upright (`PHONE_QUERY` in `src/practice/usePhoneLayout.ts`) gets alphaTab's horizontal layout, the kit under it and thumb-sized buttons, with count-in, loop bars and volumes in a sheet opened by More. Every other window, a phone held sideways included, gets the desktop arrangement: top bar, notation, kit, transport, with no page scroll. The layout in use is on `.app` as `data-layout`.
+- The Playwright tests read the audio the page sends to the speakers (`tests/e2e/audioMeter.ts`), so mute, volume, count-in and click are checked by what is heard, and read the colours the page draws (`tests/e2e/contrast.ts`) against WCAG AA.

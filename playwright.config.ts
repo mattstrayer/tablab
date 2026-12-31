@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
 
+// The iPhone-sized window in Chromium: the iPhone's size, touch and user agent without its engine.
+// Chromium gates the build, so the phone layout is held there; `iphone-webkit` runs it on WebKit too.
+const { defaultBrowserType: _engine, ...iPhone } = devices['iPhone 15'];
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
@@ -15,8 +19,10 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /phone\.spec/ },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /phone\.spec/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /phone\.spec/ },
+    { name: 'iphone', use: { ...iPhone, browserName: 'chromium' }, testMatch: /phone\.spec/ },
+    { name: 'iphone-webkit', use: { ...devices['iPhone 15'] }, testMatch: /phone\.spec/ },
   ],
 });

@@ -1,0 +1,103 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+type Box = { x: number; y: number; width: number; height: number };
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('element has no box');
+  return box;
+}
+
+async function openWithBand(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('track-picker')).toHaveValue('1');
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+}
+
+/** True when the page itself could scroll in either direction. */
+const pageScrolls = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.scrollingElement!;
+    return root.scrollHeight > window.innerHeight || root.scrollWidth > window.innerWidth;
+  });
+
+// Task goal (1): on a desktop, a top bar (name, Open tab file, file name, track picker), the notation above,
+// the kit below and a transport bar, filling the window with no page scroll.
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+]) {
+  test(`desktop window ${size.width}x${size.height}: top bar, notation, kit and transport fill it without page scroll`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openWithBand(page);
+    await expect(page.locator('.app')).toHaveAttribute('data-layout', 'desktop');
+
+    const topbar = await boxOf(page.locator('.topbar'));
+    const score = await boxOf(page.getByTestId('score'));
+    const kit = await boxOf(page.getByTestId('kit'));
+    const transport = await boxOf(page.getByTestId('transport'));
+
+    // The top bar holds the name, the open button, the file name and the track picker, left to right.
+    const inTopbar = [
+      page.getByRole('heading', { name: 'Kitlight' }),
+      page.getByRole('button', { name: 'Open tab file', exact: true }),
+      page.getByTestId('file-name'),
+      page.getByTestId('track-picker'),
+    ];
+    let right = 0;
+    for (const item of inTopbar) {
+      const box = await boxOf(item);
+      expect(box.y, 'inside the top bar').toBeGreaterThanOrEqual(topbar.y);
+      expect(box.y + box.height, 'inside the top bar').toBeLessThanOrEqual(topbar.y + topbar.height);
+      expect(box.x, 'left to right').toBeGreaterThanOrEqual(right);
+      right = box.x + box.width;
+    }
+
+    // Top bar, then notation, then kit, then transport, top to bottom.
+    expect(score.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
+    expect(kit.y).toBeGreaterThanOrEqual(score.y + score.height);
+    expect(transport.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+    expect(transport.y + transport.height).toBeCloseTo(size.height, 0);
+    // The notation and the kit are the big parts of the window.
+    expect(score.height).toBeGreaterThan(size.height * 0.2);
+    expect(kit.height).toBeGreaterThan(size.height * 0.3);
+    expect(await pageScrolls(page)).toBe(false);
+
+    // On a desktop the notation wraps onto the page instead of running off to the side.
+    const scoreBox = page.getByTestId('score');
+    expect(await scoreBox.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  });
+}
+
+test('every transport control is on screen on a desktop', async ({ page }) => {
+  await openWithBand(page);
+  const transport = await boxOf(page.getByTestId('transport'));
+  for (const testId of ['play-button', 'slower', 'speed-slider', 'faster', 'metronome', 'loop', 'loop-from', 'loop-to', 'count-in', 'mute-drums', 'drums-volume', 'band-volume']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.x, testId).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, testId).toBeLessThanOrEqual(1280);
+    expect(box.y, testId).toBeGreaterThanOrEqual(transport.y);
+    expect(box.y + box.height, testId).toBeLessThanOrEqual(transport.y + transport.height);
+  }
+  await expect(page.getByTestId('more')).toBeHidden();
+});
+
+// Task goal (2): the window can change between the desktop and the phone arrangement while a file is open.
+test('narrowing the window to a phone shape switches to one scrolling line and back', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+  const viewport = page.getByTestId('score');
+  const wide = () => viewport.evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect(await wide()).toBe(false);
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
+  await expect.poll(wide).toBe(true);
+  expect(await pageScrolls(page)).toBe(false);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'desktop');
+  await expect.poll(wide).toBe(false);
+});

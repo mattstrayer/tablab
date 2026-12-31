@@ -181,8 +181,8 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 
 .kit {
   width: 100%;
-  /* Tall enough to read on a desktop, never more than 40% of the window's height. */
-  max-width: calc(40vh * 900 / 456);
+  /* Never taller than the share of the window set by --kit-height. */
+  max-width: calc(var(--kit-height, 40vh) * 900 / 456);
   aspect-ratio: 900 / 456;
   overflow: visible;
 }
@@ -318,7 +318,7 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 
 .kit-other-item {
   padding: 3px 12px;
-  border: 1px solid #5b6270;
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   color: var(--muted);
   transition: background-color 300ms ease-out, color 300ms ease-out;

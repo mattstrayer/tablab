@@ -7,6 +7,9 @@
   --accent: #ffb020;
   --on-accent: #1a1300;
   --danger-bg: #4a1d1d;
+  /* 5.3:1 against the panel, past the 3:1 a control's outline needs to be seen. */
+  --control-border: #8b93a3;
+  --focus: #8ab4ff;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -19,6 +22,8 @@ body,
 #app {
   height: 100%;
   margin: 0;
+  /* The page never scrolls: the notation scrolls inside its own box. */
+  overflow: hidden;
 }
 
 body {
@@ -26,14 +31,25 @@ body {
   color: var(--text);
 }
 
+@supports (height: 100dvh) {
+  html,
+  body,
+  #app {
+    height: 100dvh;
+  }
+}
+
 .app {
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* The kit's height as a share of the window; shorter windows give it less. */
+  --kit-height: 40vh;
 }
 
 .topbar,
 .transport {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -64,14 +80,25 @@ body {
 }
 
 select,
+input[type='number'],
 .button {
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid #5b6270;
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: transparent;
   color: var(--text);
   font: inherit;
+}
+
+input[type='number'] {
+  width: 4.5rem;
+  padding: 0 8px;
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+  min-height: 24px;
 }
 
 .button.primary {
@@ -82,17 +109,32 @@ select,
   min-width: 84px;
 }
 
-.button:disabled {
+.button.step {
+  min-width: 36px;
+  padding: 0 10px;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.button:disabled,
+input:disabled {
   opacity: 0.55;
 }
 
-.button:focus-visible,
-select:focus-visible {
-  outline: 3px solid #8ab4ff;
+:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
 .message {
+  flex: none;
   margin: 0;
   padding: 10px 16px;
   background: var(--danger-bg);
@@ -128,13 +170,233 @@ select:focus-visible {
   font-size: 1.2rem;
 }
 
-.clock {
+/* The controls: on a desktop both blocks flow into the one wrapping bar. */
+.transport {
+  flex-wrap: wrap;
+  position: relative;
+  gap: 8px 16px;
+}
+
+.transport-main,
+.transport-more,
+.group.speed {
+  display: contents;
+}
+
+.group.speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speed-slider {
+  width: 9rem;
+}
+
+.speed-value {
+  min-width: 3.2rem;
   font-variant-numeric: tabular-nums;
 }
 
+.more-button {
+  display: none;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  min-width: 6.5rem;
+  line-height: 1.25;
+}
+
+.clock,
+.bar-readout {
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-readout {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.field input[type='range'] {
+  width: 6.5rem;
+}
+
 .sound-status {
+  order: 10;
   margin-left: auto;
   color: var(--muted);
+}
+
+/* Windows too short for the full kit, such as a phone held sideways, give the kit and the controls less room. */
+@media (max-height: 520px) {
+  .app {
+    --kit-height: 26vh;
+  }
+
+  .topbar,
+  .transport {
+    padding: 6px 12px;
+  }
+
+  .transport {
+    gap: 6px 12px;
+  }
+
+  .stage {
+    padding: 6px 12px;
+  }
+
+  .kit-other {
+    display: none;
+  }
+}
+
+/* A phone held upright: one scrolling line of notation, the kit under it, thumb-sized controls. */
+.app[data-layout='phone'] {
+  --kit-height: 100vh;
+}
+
+.app[data-layout='phone'] .topbar {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+
+.app[data-layout='phone'] .brand {
+  margin-right: auto;
+}
+
+.app[data-layout='phone'] .file-name {
+  order: 3;
+}
+
+.app[data-layout='phone'] .track-picker {
+  order: 4;
+}
+
+.app[data-layout='phone'] .stage {
+  padding: 8px;
+}
+
+.app[data-layout='phone'] .score-viewport {
+  overflow-y: hidden;
+}
+
+.app[data-layout='phone'] .button,
+.app[data-layout='phone'] select,
+.app[data-layout='phone'] input[type='number'] {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 10px;
+}
+
+.app[data-layout='phone'] .transport {
+  display: block;
+  padding: 8px;
+}
+
+.app[data-layout='phone'] .transport-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.app[data-layout='phone'] .group.speed {
+  display: contents;
+}
+
+.app[data-layout='phone'] .speed-slider {
+  display: none;
+}
+
+.app[data-layout='phone'] .loop {
+  order: 1;
+}
+
+.app[data-layout='phone'] .click {
+  order: 2;
+}
+
+.app[data-layout='phone'] .play {
+  order: 3;
+  min-height: 56px;
+  min-width: 76px;
+  border-radius: 28px;
+}
+
+.app[data-layout='phone'] .slower {
+  order: 4;
+}
+
+.app[data-layout='phone'] .speed-value {
+  order: 5;
+  min-width: 2.75rem;
+  text-align: center;
+}
+
+.app[data-layout='phone'] .faster {
+  order: 6;
+}
+
+.app[data-layout='phone'] .readout {
+  order: 7;
+  flex: 1 1 0;
+  flex-direction: row;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app[data-layout='phone'] .more-button {
+  display: inline-block;
+  order: 8;
+}
+
+.app[data-layout='phone'] .sound-status {
+  order: 9;
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* The rest of the controls open as a sheet over the notation, so the page does not change size. */
+.app[data-layout='phone'] .transport-more {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  z-index: 2;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--control-border);
+  background: var(--panel);
+}
+
+.app[data-layout='phone'] .transport-more.open {
+  display: grid;
+}
+
+.app[data-layout='phone'] .slider-field {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+}
+
+.app[data-layout='phone'] .slider-field input[type='range'] {
+  width: 60%;
+  min-height: 44px;
 }
 
 .visually-hidden {

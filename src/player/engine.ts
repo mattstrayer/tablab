@@ -9,6 +9,8 @@ import {
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
 import { drumHitKeys, percussionKeysByTrack } from '../kit/drumHits';
+import { barAfterStep, barNumberAtTick, type BarRange, type BarSpan } from '../practice/bars';
+import type { PracticeSettings } from '../practice/settings';
 import { OutputWatchdog } from './outputWatchdog';
 import { unreadableFileMessage } from './tabFiles';
 import { articulationNames, defaultTrackIndex, isPercussionTrack, trackChoices, type TrackChoice } from './tracks';
@@ -16,8 +18,24 @@ import { articulationNames, defaultTrackIndex, isPercussionTrack, trackChoices, 
 export type SoundState = 'idle' | 'loading' | 'ready' | 'failed';
 export type AudioOutput = 'worklet' | 'script-processor';
 
+export interface EngineOptions {
+  practice: PracticeSettings;
+  /** One scrolling line of notation, for a phone held upright; otherwise the notation wraps to the page. */
+  horizontal: boolean;
+}
+
 export interface EngineEvents {
-  onScore(info: { name: string; tracks: TrackChoice[]; selectedTrack: number }): void;
+  onScore(info: {
+    name: string;
+    tracks: TrackChoice[];
+    selectedTrack: number;
+    barCount: number;
+    hasDrums: boolean;
+    hasBand: boolean;
+  }): void;
+  onBar(bar: number): void;
+  /** The bars being looped; null when no loop is set. Also reports a range the visitor selected on the notation. */
+  onLoopRange(range: BarRange | null): void;
   onTrackSelected(trackIndex: number): void;
   /** The drum track the kit follows, with the names it gives its articulations by note key; null when the selected track is not percussion. */
   onKitTrack(kit: { fileNames: ReadonlyMap<number, string> } | null): void;
@@ -31,6 +49,10 @@ export interface EngineEvents {
 }
 
 const SOUND_FONT_FILE = 'soundfont/default.sf3';
+
+// alphaTab's own selection ends its range this many ticks before the next beat, so the next
+// beat does not sound at the end of the range; a loop over whole bars does the same.
+const RANGE_END_MARGIN_TICKS = 50;
 
 // Long enough for a phone to decode the sound font, short enough that a silent page is not left waiting.
 const WORKLET_TIMEOUT_MS = 6000;
@@ -50,12 +72,20 @@ export class KitlightEngine {
   private _selectedTrack = -1;
   private _drumKeysByTrack = new Map<number, Set<number>>();
   private _destroyed = false;
+  private _practice: PracticeSettings;
+  private _horizontal: boolean;
+  private _loop: BarRange | null = null;
+  private _currentBar = 1;
+  private _spans: { lookup: unknown; bars: BarSpan[] } = { lookup: null, bars: [] };
 
   constructor(
     private readonly _host: HTMLElement,
     private readonly _viewport: HTMLElement,
     private readonly _events: EngineEvents,
+    options: EngineOptions,
   ) {
+    this._practice = { ...options.practice };
+    this._horizontal = options.horizontal;
     this._create('worklet');
     this._loadCurrent();
   }
@@ -87,6 +117,47 @@ export class KitlightEngine {
     this._api.playPause();
   }
 
+  setPractice(settings: PracticeSettings): void {
+    this._practice = { ...settings };
+    this._applyPractice();
+    this._applyMix();
+  }
+
+  /** Loops the given bars, or stops looping when `range` is null. */
+  setLoop(range: BarRange | null): void {
+    const api = this._api;
+    const aligned = range ? this._rangeTicks(range) : null;
+    this._loop = aligned ? range : null;
+    api.isLooping = aligned !== null;
+    api.playbackRange = aligned;
+    // Asked for a loop before the player has its timeline: say so, so the controls do not show a loop that is not set.
+    if (range && !aligned) this._events.onLoopRange(null);
+    if (aligned && (api.tickPosition < aligned.startTick || api.tickPosition > aligned.endTick)) {
+      api.tickPosition = aligned.startTick;
+    }
+  }
+
+  /** Moves one bar earlier or later; inside a loop it stays within the looped bars. */
+  stepBar(direction: 1 | -1): void {
+    const count = this._api.score?.masterBars.length ?? 0;
+    if (count === 0) return;
+    const target = barAfterStep(this._currentBar, direction, count, this._loop);
+    const bar = this._api.score!.masterBars[target - 1];
+    const lookup = this._api.tickCache;
+    if (!lookup) return;
+    this._api.tickPosition = lookup.getMasterBar(bar).start;
+    this._setCurrentBar(target);
+  }
+
+  /** Switches between the wrapped page and the single scrolling line, keeping the open score. */
+  setHorizontal(horizontal: boolean): void {
+    if (horizontal === this._horizontal) return;
+    this._horizontal = horizontal;
+    this._api.updateSettings((settings) => {
+      settings.display.layoutMode = horizontal ? LayoutMode.Horizontal : LayoutMode.Page;
+    });
+  }
+
   destroy(): void {
     this._destroyed = true;
     this._watchdog.dispose();
@@ -100,7 +171,7 @@ export class KitlightEngine {
 
     const api = new AlphaTabApi(this._host, {
       core: { fontDirectory: `${import.meta.env.BASE_URL}font/` },
-      display: { layoutMode: LayoutMode.Page },
+      display: { layoutMode: this._horizontal ? LayoutMode.Horizontal : LayoutMode.Page },
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
         outputMode:
@@ -111,9 +182,12 @@ export class KitlightEngine {
         enableCursor: true,
         enableAnimatedBeatCursor: true,
         enableElementHighlighting: true,
+        // A tap in the notation only moves the position; the loop is changed by its own controls or by a drag.
+        resetPlaybackRangeOnClick: false,
       },
     });
     this._api = api;
+    this._applyPractice();
 
     api.midiLoad.on((file) => (this._drumKeysByTrack = percussionKeysByTrack(file)));
     // Only note-on events are wanted; the player reports them as the visitor hears them.
@@ -130,7 +204,89 @@ export class KitlightEngine {
       this._events.onSound('ready');
     });
     api.playerStateChanged.on((e) => this._events.onPlaying(e.state === synth.PlayerState.Playing));
-    api.playerPositionChanged.on((e) => this._events.onPosition(e.currentTime, e.endTime));
+    api.playerPositionChanged.on((e) => {
+      this._events.onPosition(e.currentTime, e.endTime);
+      this._setCurrentBar(barNumberAtTick(this._barSpans(), e.currentTick));
+    });
+    api.playbackRangeChanged.on((e) => this._onRangeChanged(e.playbackRange));
+  }
+
+  private _applyPractice(): void {
+    const { speedPercent, countIn, metronome } = this._practice;
+    this._api.playbackSpeed = speedPercent / 100;
+    this._api.countInVolume = countIn ? 1 : 0;
+    this._api.metronomeVolume = metronome ? 1 : 0;
+  }
+
+  /** Drum tracks and the rest of the band are set apart by whether their staff is percussion. */
+  private _applyMix(): void {
+    const score = this._api.score;
+    if (!score) return;
+    const drums = score.tracks.filter(isPercussionTrack);
+    const band = score.tracks.filter((track) => !isPercussionTrack(track));
+    // alphaTab sets volume and mute per MIDI channel, and every drum track shares channel 9, so each is one call.
+    if (drums.length > 0) {
+      this._api.changeTrackVolume(drums, this._practice.drumsVolume / 100);
+      this._api.changeTrackMute(drums, this._practice.drumsMuted);
+    }
+    if (band.length > 0) this._api.changeTrackVolume(band, this._practice.bandVolume / 100);
+  }
+
+  private _barSpans(): BarSpan[] {
+    const lookup = this._api.tickCache;
+    if (!lookup) return [];
+    if (this._spans.lookup !== lookup) {
+      this._spans = {
+        lookup,
+        bars: lookup.masterBars.map((bar) => ({ index: bar.masterBar.index, start: bar.start, end: bar.end })),
+      };
+    }
+    return this._spans.bars;
+  }
+
+  private _setCurrentBar(bar: number): void {
+    if (bar === this._currentBar) return;
+    this._currentBar = bar;
+    this._events.onBar(bar);
+  }
+
+  /** The ticks of whole bars, from where the first begins to just before the one after the last. */
+  private _rangeTicks(range: BarRange): { startTick: number; endTick: number } | null {
+    const lookup = this._api.tickCache;
+    const bars = this._api.score?.masterBars;
+    if (!lookup || !bars) return null;
+    const first = bars[range.fromBar - 1];
+    const last = bars[range.toBar - 1];
+    if (!first || !last) return null;
+    return {
+      startTick: lookup.getMasterBar(first).start,
+      endTick: lookup.getMasterBar(last).end - RANGE_END_MARGIN_TICKS,
+    };
+  }
+
+  /**
+   * A range from a drag across the notation starts and ends on beats; it is snapped to the bars
+   * it touches, so the loop controls and the notation always show the same bars.
+   */
+  private _onRangeChanged(range: { startTick: number; endTick: number } | null): void {
+    if (this._destroyed) return;
+    if (!range) {
+      this._loop = null;
+      this._api.isLooping = false;
+      this._events.onLoopRange(null);
+      return;
+    }
+    const spans = this._barSpans();
+    if (spans.length === 0) return;
+    const bars = { fromBar: barNumberAtTick(spans, range.startTick), toBar: barNumberAtTick(spans, range.endTick) };
+    const whole = this._rangeTicks(bars);
+    if (whole && (whole.startTick !== range.startTick || whole.endTick !== range.endTick)) {
+      this.setLoop(bars);
+      return;
+    }
+    this._loop = bars;
+    this._api.isLooping = true;
+    this._events.onLoopRange(bars);
   }
 
   /** Rebuilds the player on the ScriptProcessor output, keeping the open score and the sound font. */
@@ -179,7 +335,18 @@ export class KitlightEngine {
     this._watchdog.loaded('score');
     const name = this._current.name;
     const selected = defaultTrackIndex(score.tracks);
-    this._events.onScore({ name, tracks: trackChoices(score.tracks), selectedTrack: selected });
+    // A new score has no loop and starts every track at full volume, so the saved mix is applied to it here.
+    this._loop = null;
+    this._currentBar = 1;
+    this._applyMix();
+    this._events.onScore({
+      name,
+      tracks: trackChoices(score.tracks),
+      selectedTrack: selected,
+      barCount: score.masterBars.length,
+      hasDrums: score.tracks.some(isPercussionTrack),
+      hasBand: score.tracks.some((track) => !isPercussionTrack(track)),
+    });
     this._followTrack(score.tracks[selected]);
     // api.load and api.tex draw the first track; switch to the drums when they are elsewhere.
     if (selected !== 0) this._api.renderTracks([score.tracks[selected]]);

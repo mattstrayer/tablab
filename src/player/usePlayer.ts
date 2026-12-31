@@ -1,9 +1,10 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { createKitLights } from '../kit/kitLights';
 import { KitlightEngine, type AudioOutput, type SoundState } from './engine';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
+import { browserStorage, createPractice } from '../practice/usePractice';
 
 export function formatClock(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -12,7 +13,7 @@ export function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
-export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLElement | null>) {
+export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLElement | null>, phone: Ref<boolean>) {
   const fileName = ref(DEMO_GROOVE_NAME);
   const tracks = ref<TrackChoice[]>([]);
   const selectedTrack = ref(0);
@@ -23,9 +24,12 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const audioOutput = ref<AudioOutput>('worklet');
   const message = ref<string | null>(null);
   const kitVisible = ref(false);
+  const hasDrums = ref(false);
+  const hasBand = ref(false);
   const kit = createKitLights();
 
   let engine: KitlightEngine | null = null;
+  const practice = createPractice(() => engine, browserStorage());
 
   onMounted(() => {
     if (!host.value || !viewport.value) return;
@@ -35,7 +39,12 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
         tracks.value = info.tracks;
         selectedTrack.value = info.selectedTrack;
         positionMs.value = 0;
+        hasDrums.value = info.hasDrums;
+        hasBand.value = info.hasBand;
+        practice.onScore(info.barCount);
       },
+      onBar: practice.onBar,
+      onLoopRange: practice.onLoopRange,
       onTrackSelected: (index) => (selectedTrack.value = index),
       onKitTrack(info) {
         kitVisible.value = info !== null;
@@ -50,10 +59,12 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
       onSound: (state) => (sound.value = state),
       onAudioOutput: (output) => (audioOutput.value = output),
       onMessage: (value) => (message.value = value),
-    });
+    }, { practice: practice.settings.value, horizontal: phone.value });
     // Two frames: the first paints the page, the second is after that paint.
     requestAnimationFrame(() => requestAnimationFrame(() => engine?.loadSoundFont()));
   });
+
+  watch(phone, (horizontal) => engine?.setHorizontal(horizontal));
 
   onBeforeUnmount(() => {
     engine?.destroy();
@@ -80,8 +91,13 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     message,
     kit,
     kitVisible,
+    practice,
+    hasDrums,
+    hasBand,
     openFile,
     selectTrack: (index: number) => engine?.selectTrack(index),
     playPause: () => engine?.playPause(),
   };
 }
+
+export type PlayerState = ReturnType<typeof usePlayer>;

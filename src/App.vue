@@ -1,21 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { formatClock, usePlayer } from './player/usePlayer';
+import { ref } from 'vue';
+import { usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
+import { usePhoneLayout } from './practice/usePhoneLayout';
+import { useShortcuts } from './practice/useShortcuts';
 import DrumKit from './kit/DrumKit.vue';
+import TransportBar from './TransportBar.vue';
 
 const host = ref<HTMLElement | null>(null);
 const viewport = ref<HTMLElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 
-const player = usePlayer(host, viewport);
+const phone = usePhoneLayout();
+const player = usePlayer(host, viewport, phone);
+const practice = player.practice;
 
-const canPlay = computed(() => player.sound.value === 'ready');
-const soundText = computed(() => {
-  if (player.sound.value === 'ready') return 'Sound ready';
-  if (player.sound.value === 'failed') return 'Sound could not load. Reload the page to try again.';
-  return 'Loading sound…';
+useShortcuts({
+  playPause: () => player.playPause(),
+  previousBar: () => practice.stepBar(-1),
+  nextBar: () => practice.stepBar(1),
+  toggleLoop: () => practice.toggleLoop(),
+  slower: () => practice.stepSpeed(-1),
+  faster: () => practice.stepSpeed(1),
 });
 
 function onPick(event: Event): void {
@@ -46,6 +53,7 @@ function onTrackChange(event: Event): void {
 <template>
   <div
     class="app"
+    :data-layout="phone ? 'phone' : 'desktop'"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
@@ -57,6 +65,7 @@ function onTrackChange(event: Event): void {
         ref="fileInput"
         class="visually-hidden"
         type="file"
+        tabindex="-1"
         data-testid="file-input"
         :accept="TAB_FILE_ACCEPT"
         aria-label="Open a tab file from this device"
@@ -90,30 +99,6 @@ function onTrackChange(event: Event): void {
 
     <DrumKit v-if="player.kitVisible.value" :pieces="player.kit.pieces" :others="player.kit.others.value" />
 
-    <footer class="transport">
-      <button
-        type="button"
-        class="button primary"
-        data-testid="play-button"
-        :disabled="!canPlay"
-        @click="player.playPause()"
-      >
-        {{ player.playing.value ? 'Pause' : 'Play' }}
-      </button>
-      <span
-        class="clock"
-        data-testid="position"
-        :data-playing="player.playing.value"
-        :data-position-ms="Math.round(player.positionMs.value)"
-      >
-        {{ formatClock(player.positionMs.value) }} / {{ formatClock(player.durationMs.value) }}
-      </span>
-      <span
-        class="sound-status"
-        data-testid="sound-status"
-        :data-audio-output="player.audioOutput.value"
-        role="status"
-      >{{ soundText }}</span>
-    </footer>
+    <TransportBar :player="player" />
   </div>
 </template>
