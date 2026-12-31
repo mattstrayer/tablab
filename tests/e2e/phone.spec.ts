@@ -109,6 +109,23 @@ test('portrait: More opens the count-in, loop bars and volumes without moving th
   await expect(page.getByTestId('count-in')).toBeHidden();
 });
 
+// Publish goal (2): the About page and its credits are reachable on a phone too, where the top bar has no room for
+// the About link and the More sheet holds it.
+test('portrait: About in the More sheet opens the About page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
+  const about = page.getByRole('link', { name: 'About', exact: true });
+  await expect(about).toBeHidden();
+
+  await page.getByTestId('more').tap();
+  await expect(about).toHaveCount(1);
+  await about.tap();
+
+  const heading = page.getByTestId('about').getByRole('heading', { name: 'About Kitlight' });
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Back to the player' })).toBeInViewport();
+});
+
 // Task goal (2)/(3): the phone plays by tap, and the notation follows the cursor sideways.
 test('portrait: nothing sounds before a tap, then Play starts the music and the line scrolls with it', async ({ page }) => {
   await openPhone(page);
