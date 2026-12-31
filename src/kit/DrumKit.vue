@@ -135,7 +135,7 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
           <template v-if="cymbal.id === 'ride'">
             <ellipse class="glow" :class="{ active: on('ride', 'bow') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
             <ellipse class="glow-ring" :class="{ active: on('ride', 'edge') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
-            <ellipse class="glow bell" :class="{ active: on('ride', 'bell') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.2" :ry="cymbal.ry * 0.3" />
+            <ellipse class="glow" :class="{ active: on('ride', 'bell') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.2" :ry="cymbal.ry * 0.3" />
             <ellipse class="glow-ring" :class="{ active: on('ride', 'bell') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.3" :ry="cymbal.ry * 0.42" />
           </template>
           <template v-else>
@@ -170,6 +170,12 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 
 <style>
 .kit-panel {
+  /* A hit lights red: the kit is drawn in greys and golds, and red differs from all of them in hue,
+     where an amber or yellow light sits close to the gold cymbals. White text on --lit is 5:1;
+     the labels drawn on the page background use the lighter --lit-text to keep 4.5:1 there. */
+  --lit: #e00024;
+  --lit-text: #ff5c66;
+  --on-lit: #fff;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -237,7 +243,7 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 }
 
 .kit .glow {
-  fill: var(--accent);
+  fill: var(--lit);
 }
 
 .kit .hat-top {
@@ -248,20 +254,16 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
   transform: translateY(-26px);
 }
 
-.kit .glow.bell {
-  fill: #fff0b8;
-}
-
 .kit .glow-ring,
 .kit .glow-stick {
   fill: none;
-  stroke: #ffe08a;
+  stroke: var(--lit);
   stroke-width: 6;
   stroke-linecap: round;
 }
 
 .kit .state-label {
-  fill: #ffe08a;
+  fill: var(--lit-text);
   stroke: var(--bg);
   stroke-width: 5;
   paint-order: stroke;
@@ -325,9 +327,9 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 }
 
 .kit-other-item[data-lit='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--lit);
+  background: var(--lit);
+  color: var(--on-lit);
   transition-duration: 150ms;
 }
 

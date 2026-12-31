@@ -1,28 +1,54 @@
 import type { Page } from '@playwright/test';
 
+/** How a light looked at the moment it turned on. */
+export interface LitLook {
+  /** The fade-in duration of the lit overlay. */
+  fadeIn: string;
+  /** The paint of each overlay drawn over the piece: a glow's fill, a ring's or the cross-stick's stroke. */
+  overlays: string[];
+  /** The fill of each state label shown, such as "open". */
+  labels: string[];
+  /** For an entry on the "other" strip, its background and text colours. */
+  chip?: { background: string; text: string };
+}
+
 declare global {
   interface Window {
-    __kitLit: { seen: Map<string, string>; count: number };
+    __kitLit: { seen: Map<string, LitLook>; count: number };
   }
 }
 
 /**
  * Starts recording every light the kit turns on. A hit lights a piece for well under a second,
  * so polling the page can miss it; the observer sees each change of `data-lit`.
- * Each entry is `piece:state` (or `other:name`) with the fade-in duration the lit overlay had when it lit.
+ * Each entry is keyed `piece:state` (or `other:name`).
+ * Colours that fade in are read mid-fade, so a test of the chip's colours sets reduced motion.
  */
 export async function watchKitLights(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const record = { seen: new Map<string, string>(), count: 0 };
+    const record = { seen: new Map<string, LitLook>(), count: 0 };
     window.__kitLit = record;
     const consider = (element: HTMLElement) => {
       if (element.dataset.lit !== 'true') return;
       const overlay = element.querySelector('.glow.active, .glow-ring.active');
-      const duration = overlay ? getComputedStyle(overlay).transitionDuration : '';
-      const name = element.matches('.piece')
-        ? `${element.dataset.piece}:${element.dataset.state}`
-        : `other:${element.textContent?.trim()}`;
-      record.seen.set(name, duration);
+      const fadeIn = overlay ? getComputedStyle(overlay).transitionDuration : '';
+      const paint = (selector: string, property: 'fill' | 'stroke') =>
+        [...element.querySelectorAll(selector)].map((painted) => getComputedStyle(painted)[property]);
+      if (element.matches('.piece')) {
+        record.seen.set(`${element.dataset.piece}:${element.dataset.state}`, {
+          fadeIn,
+          overlays: [...paint('.glow.active', 'fill'), ...paint('.glow-ring.active, .glow-stick.active', 'stroke')],
+          labels: paint('.state-label.active', 'fill'),
+        });
+      } else {
+        const style = getComputedStyle(element);
+        record.seen.set(`other:${element.textContent?.trim()}`, {
+          fadeIn,
+          overlays: [],
+          labels: [],
+          chip: { background: style.backgroundColor, text: style.color },
+        });
+      }
       record.count += 1;
     };
     new MutationObserver((mutations) => {
@@ -42,4 +68,17 @@ export const litNames = (page: Page) => () => page.evaluate(() => [...window.__k
 
 export const litCount = (page: Page) => () => page.evaluate(() => window.__kitLit.count);
 
-export const fadeInOf = (page: Page, name: string) => page.evaluate((key) => window.__kitLit.seen.get(key), name);
+export const fadeInOf = (page: Page, name: string) => page.evaluate((key) => window.__kitLit.seen.get(key)?.fadeIn, name);
+
+export const lookOf = (page: Page, name: string) => page.evaluate((key) => window.__kitLit.seen.get(key), name);
+
+export const litLooks = (page: Page) => page.evaluate(() => [...window.__kitLit.seen.values()]);
+
+/** Every fill and stroke the kit is drawn in while nothing is lit. */
+export const unlitKitPaints = (page: Page) =>
+  page.evaluate(() => {
+    const strokes = [...document.querySelectorAll('.kit .stand line')].map((line) => getComputedStyle(line).stroke);
+    const shapes = [...document.querySelectorAll('.kit .shell, .kit .rim, .kit .head, .kit .cymbal, .kit .cymbal-ring, .kit .cymbal-bell, .kit .pedal')];
+    const paints = shapes.flatMap((shape) => [getComputedStyle(shape).fill, getComputedStyle(shape).stroke]);
+    return [...new Set([...strokes, ...paints])].filter((paint) => paint !== 'none');
+  });

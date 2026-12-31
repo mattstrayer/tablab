@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fadeInOf, litCount, litNames, watchKitLights } from './kitLights';
+import { colourDistance, contrastRatio, isRed, parseColour, type Rgb } from './colour';
+import { fadeInOf, litCount, litLooks, litNames, lookOf, unlitKitPaints, watchKitLights } from './kitLights';
 
 const positionMs = (page: Page) => async () =>
   Number(await page.getByTestId('position').getAttribute('data-position-ms'));
@@ -53,6 +54,49 @@ test('fades a piece in over 150 ms', async ({ page }) => {
   await expect.poll(litNames(page), { timeout: 30_000 }).toContain('kick:hit');
 
   expect(await fadeInOf(page, 'kick:hit')).toBe('0.15s');
+});
+
+// Asked for: a red highlight with better contrast when a part of the kit is active. The light before it
+// was amber with pale yellow rings, bell and labels, which stood close to the gold of the cymbals.
+const EARLIER_LIGHT = ['#ffb020', '#ffe08a', '#fff0b8'].map(parseColour);
+
+test('lights each piece in a red that stands further from the unlit kit than the earlier amber light', async ({ page }) => {
+  await page.goto('/');
+  await startPlaying(page);
+  // The kick and snare light a glow and a ring; the open hi-hat also shows its "open" label.
+  await expect
+    .poll(litNames(page), { timeout: 30_000 })
+    .toEqual(expect.arrayContaining(['kick:hit', 'snare:hit', 'hihat:open']));
+
+  const looks = await litLooks(page);
+  const overlays = looks.flatMap((look) => look.overlays).map(parseColour);
+  const labels = looks.flatMap((look) => look.labels).map(parseColour);
+  const unlit = (await unlitKitPaints(page)).map(parseColour);
+  const closestToUnlit = (colours: Rgb[]) =>
+    Math.min(...colours.flatMap((colour) => unlit.map((paint) => colourDistance(colour, paint))));
+
+  expect(overlays.length).toBeGreaterThan(0);
+  expect(labels.length).toBeGreaterThan(0);
+  expect([...overlays, ...labels].filter((colour) => !isRed(colour))).toEqual([]);
+  expect(closestToUnlit([...overlays, ...labels])).toBeGreaterThan(closestToUnlit(EARLIER_LIGHT));
+  // A label is text on the page background, so it keeps WCAG AA's 4.5:1.
+  const background = parseColour(await page.getByTestId('kit').evaluate((panel) => getComputedStyle(panel).backgroundColor));
+  for (const label of labels) expect(contrastRatio(label, background)).toBeGreaterThanOrEqual(4.5);
+});
+
+// A sound with no piece lights its name on the "other" strip in the kit's red, with its text at WCAG AA's 4.5:1.
+test("lights the cowbell's name on the other strip in red with readable text", async ({ page }) => {
+  // The name's colours fade in; with no fade they are read where they land.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/Percussion.gp');
+  await page.getByTestId('track-picker').selectOption('2');
+  await startPlaying(page);
+  await expect.poll(litNames(page), { timeout: 30_000 }).toContain('other:Cowbell');
+
+  const chip = (await lookOf(page, 'other:Cowbell'))!.chip!;
+  expect(isRed(parseColour(chip.background))).toBe(true);
+  expect(contrastRatio(parseColour(chip.text), parseColour(chip.background))).toBeGreaterThanOrEqual(4.5);
 });
 
 // Ride edge: alphaTab's default kit plays Ride (edge) on key 51, the key of the bow, and the kit
