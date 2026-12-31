@@ -74,5 +74,11 @@ export function xAt(layout: TabLayout, tab: DrumTab, barIndex: number, tick: num
   return box.x + layout.sizes.barPadding + (Math.min(Math.max(tick, 0), bar.ticks) / bar.ticks) * inner;
 }
 
+/** The index of the bar drawn at `x`, in CSS pixels from the first bar line, or null past the last bar line. */
+export function barAtX(layout: TabLayout, x: number): number | null {
+  const index = layout.bars.findIndex((box) => x >= box.x && x < box.x + box.width);
+  return index === -1 ? null : index;
+}
+
 /** The y of the middle of a line of the tab. */
 export const yOfLine = (layout: TabLayout, line: number): number => layout.sizes.header + (line + 0.5) * layout.sizes.row;

@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { DrumTab, TabCursor } from './drumTab';
-import { TAB_SIZES, layoutTab, tabSizesFor, xAt, yOfLine } from './tabLayout';
+import { TAB_SIZES, barAtX, layoutTab, tabSizesFor, xAt, yOfLine } from './tabLayout';
 
 const props = defineProps<{
   tab: DrumTab;
   cursor: TabCursor;
   playing: boolean;
+}>();
+
+const emit = defineEmits<{
+  /** A bar was clicked or tapped; numbered from 1. */
+  moveToBar: [bar: number];
 }>();
 
 const scroller = ref<HTMLElement | null>(null);
@@ -79,6 +84,13 @@ const litColumn = computed(() => {
   }
   return found;
 });
+
+/** A click or tap anywhere in a bar, its number and counts included, moves playback to that bar. */
+function onBarsClick(event: MouseEvent): void {
+  const left = (event.currentTarget as HTMLElement).getBoundingClientRect().left;
+  const index = barAtX(layout.value, event.clientX - left);
+  if (index !== null) emit('moveToBar', props.tab.bars[index].index + 1);
+}
 
 const reducedMotion = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -176,7 +188,11 @@ onBeforeUnmount(() => {
           </g>
         </svg>
 
-        <div class="drum-tab-bars" :style="{ width: `${layout.width + 12}px`, height: `${layout.height}px` }">
+        <div
+          class="drum-tab-bars"
+          :style="{ width: `${layout.width + 12}px`, height: `${layout.height}px` }"
+          @click="onBarsClick"
+        >
           <svg class="drum-tab-staff" :width="layout.width + 12" :height="layout.height" role="img" :aria-label="description">
             <g v-memo="[tab, layout]">
               <line
@@ -324,6 +340,7 @@ onBeforeUnmount(() => {
 .drum-tab-bars {
   position: relative;
   flex: none;
+  cursor: pointer;
 }
 
 .drum-tab-staff {

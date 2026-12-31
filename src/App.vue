@@ -127,6 +127,7 @@ function onTrackChange(event: Event): void {
         :tab="player.drumTab.value"
         :cursor="player.tabCursor.value"
         :playing="player.playing.value"
+        @move-to-bar="player.moveToBar"
       />
       <div v-if="dragging" class="drop-overlay" aria-hidden="true">Drop a tab file to open it</div>
     </main>

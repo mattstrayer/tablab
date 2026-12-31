@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAudioMeter, peak } from './audioMeter';
 import { lineStartNumbers, notationFitsItsBoxVertically } from './notation';
+import { barPoint } from './tabBars';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -195,6 +196,16 @@ test('portrait: the Tab button lays the drum tab over the notation and back', as
   await expect(show).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('drum-tab')).toHaveCount(0);
   await expect(page.getByTestId('score')).toBeVisible();
+});
+
+// Tab click task goal: clicking a bar in the drum tab moves playback there; on a phone that is a tap.
+test('portrait: tapping a bar in the drum tab moves playback to it', async ({ page }) => {
+  await openPhone(page);
+  await page.getByTestId('show-tab').tap();
+  const point = await barPoint(page, 2);
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  await expect(page.getByTestId('tab-cursor')).toHaveAttribute('data-bar', '2');
 });
 
 // Task goal (2): landscape reuses the desktop arrangement.

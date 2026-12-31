@@ -124,6 +124,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     openFile,
     selectTrack: (index: number) => engine?.selectTrack(index),
     playPause: () => engine?.playPause(),
+    moveToBar: (bar: number) => engine?.moveToBar(bar),
   };
 }
 

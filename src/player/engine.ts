@@ -10,7 +10,7 @@ import {
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
 import { drumHits, lightOfHit, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import type { KitLight } from '../kit/mapping';
-import { barAfterStep, barNumberAtTick, barPlaceAtTick, type BarRange, type BarSpan } from '../practice/bars';
+import { barAfterStep, barNumberAtTick, barPlaceAtTick, barWithinLoop, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
 import { QUARTER_NOTE_TICKS, drumTabOf, type DrumTab, type TabCursor } from '../tab/drumTab';
 import { OutputWatchdog } from './outputWatchdog';
@@ -149,11 +149,19 @@ export class KitlightEngine {
   stepBar(direction: 1 | -1): void {
     const count = this._api.score?.masterBars.length ?? 0;
     if (count === 0) return;
-    const target = barAfterStep(this._currentBar, direction, count, this._loop);
-    const bar = this._api.score!.masterBars[target - 1];
+    this.moveToBar(barAfterStep(this._currentBar, direction, count, this._loop));
+  }
+
+  /**
+   * Moves playback to the start of `bar`, numbered from 1, where the bar first plays. While a loop
+   * is set it goes no further than the looped bars, as a tap on the notation stays inside the loop.
+   */
+  moveToBar(bar: number): void {
+    const bars = this._api.score?.masterBars;
     const lookup = this._api.tickCache;
-    if (!lookup) return;
-    this._api.tickPosition = lookup.getMasterBar(bar).start;
+    if (!bars || bars.length === 0 || !lookup) return;
+    const target = barWithinLoop(bar, bars.length, this._loop);
+    this._api.tickPosition = lookup.getMasterBar(bars[target - 1]).start;
     this._setCurrentBar(target);
   }
 

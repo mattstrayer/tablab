@@ -31,16 +31,21 @@ export function clampBar(bar: number, barCount: number): number {
 }
 
 /**
- * The bar the arrow keys go to: one bar earlier or later, kept inside the loop while one is set
- * so a practice loop is never left by accident.
+ * The bar a move to `bar` lands on: inside the score, and inside the loop while one is set so a
+ * practice loop is never left by accident.
  */
+export function barWithinLoop(bar: number, barCount: number, loop: BarRange | null): number {
+  const low = loop ? loop.fromBar : 1;
+  const high = loop ? loop.toBar : barCount;
+  return Math.min(high, Math.max(low, bar));
+}
+
+/** The bar the arrow keys go to: one bar earlier or later, kept inside the loop while one is set. */
 export function barAfterStep(
   current: number,
   direction: 1 | -1,
   barCount: number,
   loop: BarRange | null,
 ): number {
-  const low = loop ? loop.fromBar : 1;
-  const high = loop ? loop.toBar : barCount;
-  return Math.min(high, Math.max(low, current + direction));
+  return barWithinLoop(current + direction, barCount, loop);
 }

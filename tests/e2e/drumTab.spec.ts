@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { barPoint } from './tabBars';
 
 // Task goal: alphaTab 1.10 draws a percussion track as notation only, so Kitlight draws a drum tab view
 // beside it that follows playback.
@@ -163,6 +164,84 @@ test('moving to a later bar scrolls the tab to show it', async ({ page }) => {
       return bar.x >= names.x + names.width - 1 && bar.x + bar.width <= view.x + view.width;
     })
     .toBe(true);
+});
+
+// Tab click task goal: clicking a bar in the drum tab moves playback there, as clicking the notation does.
+async function clickBar(page: Page, bar: number): Promise<void> {
+  const point = await barPoint(page, bar);
+  await page.mouse.click(point.x, point.y);
+}
+
+test('clicking a bar in the tab moves playback to its start, paused or playing', async ({ page }) => {
+  await page.goto('/');
+  await waitForSound(page);
+
+  await clickBar(page, 3);
+  await expect(cursor(page)).toHaveAttribute('data-bar', '3');
+  await expect(cursor(page)).toHaveAttribute('data-tick', '0');
+  await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '3');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 3 / 4');
+  // Bar 3 starts after two bars of 4/4 at the demo groove's 92 BPM: 8 × 60,000 / 92 ≈ 5,217 ms.
+  const positionMs = Number(await page.getByTestId('position').getAttribute('data-position-ms'));
+  expect(Math.abs(positionMs - 5217)).toBeLessThan(30);
+
+  // Play goes on from bar 3, never from bar 1.
+  await page.getByTestId('play-button').click();
+  const seen = new Set<string>();
+  await expect
+    .poll(
+      async () => {
+        const [bar, tick] = await cursor(page).evaluate((element) => [element.dataset.bar!, Number(element.dataset.tick)] as const);
+        seen.add(bar);
+        return bar === '3' && tick > 960;
+      },
+      { timeout: 10_000, intervals: [50] },
+    )
+    .toBe(true);
+  expect([...seen]).toEqual(['3']);
+
+  await clickBar(page, 2);
+  await expect(cursor(page)).toHaveAttribute('data-bar', '2');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+});
+
+test('a click on a bar the tab has scrolled to moves playback to that bar', async ({ page }) => {
+  await open(page, 'Drums.gp5');
+  const scroller = tab(page).locator('.drum-tab-scroll');
+  await scroller.evaluate((view) => {
+    const bar = view.querySelector('.drum-tab-staff g[data-bar="13"]')!.getBoundingClientRect();
+    view.scrollLeft += bar.left - view.getBoundingClientRect().left - 100;
+  });
+  expect(await scroller.evaluate((view) => view.scrollLeft)).toBeGreaterThan(0);
+
+  await clickBar(page, 13);
+  await expect(page.getByTestId('bar')).toHaveText('Bar 13 / 17');
+  await expect(cursor(page)).toHaveAttribute('data-bar', '13');
+  await expect(cursor(page)).toHaveAttribute('data-tick', '0');
+});
+
+test('with a loop set, a click on a bar outside it stays inside the loop and keeps it', async ({ page }) => {
+  await page.goto('/');
+  await waitForSound(page);
+  await page.getByTestId('loop-from').fill('2');
+  await page.getByTestId('loop-from').press('Enter');
+  await page.getByTestId('loop-to').fill('3');
+  await page.getByTestId('loop-to').press('Enter');
+  await page.getByTestId('loop').click();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+
+  await clickBar(page, 4);
+  await expect(cursor(page)).toHaveAttribute('data-bar', '3');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 3 / 4');
+
+  await clickBar(page, 1);
+  await expect(cursor(page)).toHaveAttribute('data-bar', '2');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('loop-from')).toHaveValue('2');
+  await expect(page.getByTestId('loop-to')).toHaveValue('3');
 });
 
 test('shows the tab for the drum track only, as the kit does', async ({ page }) => {
