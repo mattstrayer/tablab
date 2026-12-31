@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { importer, midi, Settings, type model } from '@coderline/alphatab';
+import { barSpansOf, type BarSpan } from '../../src/practice/bars';
 
 export function fixtureBytes(name: string): Uint8Array {
   return new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)));
@@ -14,6 +15,13 @@ export function midiFileOf(score: model.Score): midi.MidiFile {
   const file = new midi.MidiFile();
   new midi.MidiFileGenerator(score, new Settings(), new midi.AlphaSynthMidiFileHandler(file)).generate();
   return file;
+}
+
+/** The passes of a score's bars in the playback timeline, from the tick lookup the same generator gives the player. */
+export function timelineOf(score: model.Score): BarSpan[] {
+  const generator = new midi.MidiFileGenerator(score, new Settings(), new midi.AlphaSynthMidiFileHandler(new midi.MidiFile()));
+  generator.generate();
+  return barSpansOf(generator.tickLookup);
 }
 
 /**

@@ -10,7 +10,7 @@ import {
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
 import { drumHits, lightOfHit, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import type { KitLight } from '../kit/mapping';
-import { barAfterStep, barNumberAtTick, barPlaceAtTick, barWithinLoop, type BarRange, type BarSpan } from '../practice/bars';
+import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
 import { QUARTER_NOTE_TICKS, drumTabOf, type DrumTab, type TabCursor } from '../tab/drumTab';
 import { OutputWatchdog } from './outputWatchdog';
@@ -149,7 +149,11 @@ export class KitlightEngine {
   stepBar(direction: 1 | -1): void {
     const count = this._api.score?.masterBars.length ?? 0;
     if (count === 0) return;
-    this.moveToBar(barAfterStep(this._currentBar, direction, count, this._loop));
+    const target = barAfterStep(this._currentBar, direction, count, this._loop);
+    const tick = stepTick(this._barSpans(), this._api.tickPosition, target, direction);
+    if (tick === null) return;
+    this._api.tickPosition = tick;
+    this._setCurrentBar(target);
   }
 
   /**
@@ -260,12 +264,7 @@ export class KitlightEngine {
   private _barSpans(): BarSpan[] {
     const lookup = this._api.tickCache;
     if (!lookup) return [];
-    if (this._spans.lookup !== lookup) {
-      this._spans = {
-        lookup,
-        bars: lookup.masterBars.map((bar) => ({ index: bar.masterBar.index, start: bar.start, end: bar.end })),
-      };
-    }
+    if (this._spans.lookup !== lookup) this._spans = { lookup, bars: barSpansOf(lookup) };
     return this._spans.bars;
   }
 
@@ -277,16 +276,9 @@ export class KitlightEngine {
 
   /** The ticks of whole bars, from where the first begins to just before the one after the last. */
   private _rangeTicks(range: BarRange): { startTick: number; endTick: number } | null {
-    const lookup = this._api.tickCache;
-    const bars = this._api.score?.masterBars;
-    if (!lookup || !bars) return null;
-    const first = bars[range.fromBar - 1];
-    const last = bars[range.toBar - 1];
-    if (!first || !last) return null;
-    return {
-      startTick: lookup.getMasterBar(first).start,
-      endTick: lookup.getMasterBar(last).end - RANGE_END_MARGIN_TICKS,
-    };
+    const span = loopSpan(this._barSpans(), range);
+    if (!span) return null;
+    return { startTick: span.start, endTick: span.end - RANGE_END_MARGIN_TICKS };
   }
 
   /**

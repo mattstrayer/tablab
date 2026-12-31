@@ -7,6 +7,20 @@ const positionMs = (page: Page) => async () =>
   Number(await page.getByTestId('position').getAttribute('data-position-ms'));
 const barText = (page: Page) => page.getByTestId('bar');
 
+/** Starts recording each bar the readout shows, from the one it shows now; `seenBars` reads them in order. */
+async function watchBars(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const readout = document.querySelector('[data-testid=bar]')!;
+    const bars: string[] = [readout.textContent!];
+    (window as unknown as { __bars: string[] }).__bars = bars;
+    new MutationObserver(() => {
+      if (bars[bars.length - 1] !== readout.textContent) bars.push(readout.textContent!);
+    }).observe(readout, { childList: true, characterData: true, subtree: true });
+  });
+}
+
+const seenBars = (page: Page) => () => page.evaluate(() => (window as unknown as { __bars: string[] }).__bars);
+
 async function openApp(page: Page, fixture?: string): Promise<void> {
   await installAudioMeter(page);
   await page.goto('/');
@@ -54,22 +68,44 @@ test('loops the chosen bars and never plays past them', async ({ page }) => {
   await page.getByTestId('loop').click();
   await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
 
-  await page.evaluate(() => {
-    const bars: string[] = [document.querySelector('[data-testid=bar]')!.textContent!];
-    (window as unknown as { __bars: string[] }).__bars = bars;
-    new MutationObserver(() => {
-      const text = document.querySelector('[data-testid=bar]')!.textContent!;
-      if (bars[bars.length - 1] !== text) bars.push(text);
-    }).observe(document.querySelector('[data-testid=bar]')!, { childList: true, characterData: true, subtree: true });
-  });
+  await watchBars(page);
   await page.getByTestId('play-button').click();
 
   // Bars 1 and 2 play twice over, which takes the loop through its end and back to its start.
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __bars: string[] }).__bars.length), { timeout: 30_000 })
-    .toBeGreaterThanOrEqual(5);
-  const seen = await page.evaluate(() => (window as unknown as { __bars: string[] }).__bars);
-  expect(seen.slice(0, 5)).toEqual(['Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4']);
+  await expect.poll(async () => (await seenBars(page)()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(5);
+  expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4']);
+});
+
+// Bug fix: a loop over bars inside repeat signs began at the first pass of its first bar, so a loop over
+// bars 3 and 4 of repeat-groove.gp, which plays bars 1 2 3 2 3 4 5 4 6, also played the repeated bar 2.
+test('a loop over bars after a repeat plays only those bars', async ({ page }) => {
+  await openApp(page, 'repeat-groove.gp');
+  await page.getByTestId('speed-slider').fill('125');
+  await setNumber(page, 'loop-from', 3);
+  await setNumber(page, 'loop-to', 4);
+  await page.getByTestId('loop').click();
+  await expect(barText(page)).toHaveText('Bar 3 / 6');
+
+  await watchBars(page);
+  await page.getByTestId('play-button').click();
+  await expect.poll(async () => (await seenBars(page)()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(5);
+  expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 3 / 6', 'Bar 4 / 6', 'Bar 3 / 6', 'Bar 4 / 6', 'Bar 3 / 6']);
+});
+
+// Bug fix: the arrow keys went to the first pass of a bar, so a step back from bar 4 of repeat-groove.gp,
+// which plays bars 1 2 3 2 3 4 5 4 6 at 2 s a bar, went to bar 3 at 4 s instead of its second pass at 8 s.
+test('the arrow keys step to the pass of a repeated bar next to the bar they leave', async ({ page }) => {
+  await openApp(page, 'repeat-groove.gp');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(barText(page)).toHaveText('Bar 4 / 6');
+  await expect.poll(positionMs(page)).toBe(10_000);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(barText(page)).toHaveText('Bar 3 / 6');
+  await expect.poll(positionMs(page)).toBe(8000);
 });
 
 // Task goal (3): selecting bars on the notation sets the loop.

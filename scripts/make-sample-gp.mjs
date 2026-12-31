@@ -5,6 +5,8 @@
 //   ride-groove.gp       a ride groove that plays the ride's bow, bell and edge, with a repeat and a simile bar
 //   ride-cymbal-2-groove.gp  the same kind of groove on Ride Cymbal 2 only: its middle, bell, edge and choke
 //   two-drum-tracks.gp   two drum tracks that play the snare and kick at different times, and once together
+//   repeat-groove.gp     bars 2 and 3 inside repeat signs, then bars 4 and 5 repeated with bar 5 as
+//                        the first ending and bar 6 as the second, so it plays bars 1 2 3 2 3 4 5 4 6
 import { writeFileSync } from 'node:fs';
 import { importer, exporter } from '@coderline/alphatab';
 import { DEMO_GROOVE_TEX } from '../src/demo/demoGroove.ts';
@@ -77,6 +79,24 @@ const TWO_DRUM_TRACKS_TEX = `
 :4 kickhit :8 r snarehit :16 snarehit snarehit hightomhit hightomhit midtomhit midtomhit lowfloortomhit lowfloortomhit |
 `;
 
+const REPEAT_GROOVE_TEX = `
+\\title "Kitlight repeat groove"
+\\subtitle "Written for Kitlight"
+\\tempo 120
+\\track ("Drums" "dr")
+\\instrument percussion
+\\staff {score}
+\\clef neutral
+\\articulation defaults
+\\ts (4 4)
+:4 (kickhit crashmediumhit) snarehit kickhit snarehit |
+\\ro (kickhit hihatclosed) (snarehit hihatclosed) (kickhit hihatclosed) (snarehit hihatclosed) |
+\\rc 2 (kickhit hihatclosed) (snarehit hihatclosed) (kickhit hihatclosed) (snarehit hihatopen) |
+\\ro (kickhit ridemiddle) (snarehit ridemiddle) (kickhit ridemiddle) (snarehit ridemiddle) |
+\\ae (1) \\rc 2 (kickhit ridemiddle) (snarehit ridemiddle) (kickhit ridemiddle) (snarehit ridebell) |
+\\ae (2) :8 snarehit snarehit hightomhit hightomhit midtomhit midtomhit lowfloortomhit (kickhit crashmediumhit) |
+`;
+
 function write(name, tex) {
   const bytes = new exporter.Gp7Exporter().export(importer.ScoreLoader.loadAlphaTex(tex));
   writeFileSync(new URL(`../tests/fixtures/${name}`, import.meta.url), bytes);
@@ -88,3 +108,4 @@ write('guitar-and-drums.gp', GUITAR_AND_DRUMS_TEX);
 write('ride-groove.gp', RIDE_GROOVE_TEX);
 write('ride-cymbal-2-groove.gp', RIDE_CYMBAL_2_GROOVE_TEX);
 write('two-drum-tracks.gp', TWO_DRUM_TRACKS_TEX);
+write('repeat-groove.gp', REPEAT_GROOVE_TEX);
