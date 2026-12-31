@@ -8,9 +8,10 @@
       <score-instrument id="P1-I36"><instrument-name>Bass Drum</instrument-name></score-instrument>
       <score-instrument id="P1-I38"><instrument-name>Snare</instrument-name></score-instrument>
       <score-instrument id="P1-I42"><instrument-name>Closed Hi-Hat</instrument-name></score-instrument>
-      <midi-instrument id="P1-I36"><midi-channel>10</midi-channel><midi-unpitched>36</midi-unpitched></midi-instrument>
-      <midi-instrument id="P1-I38"><midi-channel>10</midi-channel><midi-unpitched>38</midi-unpitched></midi-instrument>
-      <midi-instrument id="P1-I42"><midi-channel>10</midi-channel><midi-unpitched>42</midi-unpitched></midi-instrument>
+      <!-- midi-unpitched counts from 1: 37, 39 and 43 are General MIDI keys 36, 38 and 42. -->
+      <midi-instrument id="P1-I36"><midi-channel>10</midi-channel><midi-unpitched>37</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-I38"><midi-channel>10</midi-channel><midi-unpitched>39</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-I42"><midi-channel>10</midi-channel><midi-unpitched>43</midi-unpitched></midi-instrument>
     </score-part>
   </part-list>
   <part id="P1">

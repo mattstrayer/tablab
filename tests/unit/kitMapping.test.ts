@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { articulationLight } from '../../src/kit/drumHits';
 import { lightForNoteKey, type KitLight, type PieceId, type PieceState } from '../../src/kit/mapping';
-import { loadFixture } from './fixtures';
+import { articulationNames } from '../../src/player/tracks';
+import { heardNoteOns, loadFixture, midiFileOf } from './fixtures';
 
 const onKit = (piece: PieceId, state: PieceState): KitLight => ({ kind: 'piece', piece, state });
 
@@ -150,5 +151,24 @@ describe("the articulations of alphaTab's Percussion.gp sample", () => {
       expect(light.name.trim()).not.toBe('');
       expect(light.name).not.toMatch(/^Percussion \d+$/);
     }
+  });
+});
+
+// Bug fix: MusicXML counts midi-unpitched from 1 and alphaTab subtracts 1 to get the General MIDI key;
+// written 0-based, the sample's hi-hat lights as the floor tom and its snare as a cross-stick.
+describe('the MusicXML sample drum-groove.musicxml', () => {
+  it('lights the piece each of its instruments names, for every note the player sounds', () => {
+    const score = loadFixture('drum-groove.musicxml');
+    const names = articulationNames(score.tracks[0]);
+    const lit: Record<string, KitLight> = {};
+    for (const noteOn of heardNoteOns(midiFileOf(score))) {
+      lit[names.get(noteOn.noteKey) ?? `unnamed key ${noteOn.noteKey}`] = lightForNoteKey(noteOn.noteKey, names);
+    }
+
+    expect(lit).toEqual({
+      'Bass Drum': onKit('kick', 'hit'),
+      Snare: onKit('snare', 'hit'),
+      'Closed Hi-Hat': onKit('hihat', 'closed'),
+    });
   });
 });
