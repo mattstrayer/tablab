@@ -88,7 +88,7 @@ describe('a track that is not percussion', () => {
 });
 
 // Ride edge: alphaTab's default kit plays Ride (edge) on key 51, the key of Ride (middle), and the
-// kit still lights the edge for it.
+// kit still lights the edge for it, without changing what the player plays.
 describe('the ride of the Kitlight ride sample', () => {
   const score = loadFixture('ride-groove.gp');
   const file = midiFileOf(score);
@@ -105,6 +105,13 @@ describe('the ride of the Kitlight ride sample', () => {
     const bar1 = ['edge', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'bow'];
     const bar2 = ['edge', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'edge'];
     expect(rideStates).toEqual([...bar1, ...bar2, ...bar1, ...bar2, ...bar2]);
+  });
+
+  it('leaves the score playing the keys it played before it was traced', () => {
+    const keysOf = (played: midi.MidiFile) =>
+      played.events.filter((event) => event.type === midi.MidiEventType.NoteOn).map((event) => (event as midi.NoteOnEvent).noteKey);
+
+    expect(keysOf(midiFileOf(score))).toEqual(keysOf(file));
   });
 });
 
