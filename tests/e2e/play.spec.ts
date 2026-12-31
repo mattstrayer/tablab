@@ -22,7 +22,7 @@ test('opens a Guitar Pro file with guitar and drums, shows the drums, and plays'
 
   await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
   const picker = page.getByTestId('track-picker');
-  await expect(picker.locator('option')).toHaveText(['Guitar', 'Drums (drums)']);
+  await expect(picker.locator('option')).toHaveText(['Guitar', 'Drums']);
   await expect(picker).toHaveValue('1');
 
   // alphaTab prints each drawn track's short name beside its staff: "dr" is the drums, "gt" the guitar.

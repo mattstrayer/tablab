@@ -15,7 +15,7 @@ describe('choosing the drum track', () => {
     expect(defaultTrackIndex(score.tracks)).toBe(1);
     expect(trackChoices(score.tracks)).toEqual([
       { index: 0, label: 'Guitar', isPercussion: false },
-      { index: 1, label: 'Drums (drums)', isPercussion: true },
+      { index: 1, label: 'Drums', isPercussion: true },
     ]);
   });
 
@@ -39,6 +39,12 @@ describe('choosing the drum track', () => {
     `);
 
     expect(defaultTrackIndex(score.tracks)).toBe(0);
+  });
+
+  it('marks a percussion track whose name does not say drums', () => {
+    const choices = trackChoices([{ index: 0, name: 'Kit', staves: [{ isPercussion: true }] }]);
+
+    expect(choices[0].label).toBe('Kit (drums)');
   });
 
   it('names a track that has no name by its position', () => {
