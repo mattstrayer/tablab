@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { midi, synth } from '@coderline/alphatab';
+import { describe, expect, it } from 'vitest';
+import { lightForNoteKey } from '../../src/kit/mapping';
+import { KIT_SOUNDS } from '../../src/player/kitSounds';
+
+// Kit sound request: free drum kit sounds, with a couple of options such as rock and jazz, so the kit sounds
+// natural rather than like MIDI. Each recorded kit is read here as the page's player reads it: through alphaTab's
+// synthesizer, loaded after GeneralUser GS.
+
+const SAMPLE_RATE = 44_100;
+// alphaTab plays a hit marked forte at this velocity.
+const FORTE = 95;
+// General MIDI names percussion on keys 27 to 87, and GeneralUser GS plays every one of them.
+const PERCUSSION_KEYS = Array.from({ length: 87 - 27 + 1 }, (_unused, index) => 27 + index);
+const PIECE_KEYS = PERCUSSION_KEYS.filter((key) => lightForNoteKey(key).kind === 'piece');
+const OTHER_KEYS = PERCUSSION_KEYS.filter((key) => lightForNoteKey(key).kind === 'other');
+
+const fileBytes = (path: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../${path}`, import.meta.url)));
+const generalUser = fileBytes('node_modules/@coderline/alphatab/dist/soundfont/default.sf3');
+
+/** The first 300 ms alphaTab's synthesizer plays for one forte hit of `key` with `fonts` loaded in that order, as interleaved stereo. */
+function hit(fonts: Uint8Array[], key: number): Float32Array {
+  const file = new midi.MidiFile();
+  file.division = 960;
+  file.addEvent(new midi.TempoChangeEvent(0, 500_000));
+  file.addEvent(new midi.ProgramChangeEvent(0, 0, 9, 0));
+  file.addEvent(new midi.NoteOnEvent(0, 0, 9, key, FORTE));
+  file.addEvent(new midi.NoteOffEvent(0, 240, 9, key, 0));
+  file.addEvent(new midi.EndOfTrackEvent(0, 960));
+  const options = new synth.AudioExportOptions();
+  options.sampleRate = SAMPLE_RATE;
+  const exporter = new synth.AlphaSynthAudioExporter(options);
+  for (const font of fonts) exporter.loadSoundFont(font);
+  exporter.loadMidiFile(file);
+  return exporter.render(300)!.samples;
+}
+
+const peakOf = (samples: Float32Array): number => samples.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0);
+
+/** 1 for the same sound at any level, near 0 for two different recordings. */
+function likeness(a: Float32Array, b: Float32Array): number {
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    ab += a[i] * b[i];
+    aa += a[i] * a[i];
+    bb += b[i] * b[i];
+  }
+  return ab / Math.sqrt(aa * bb);
+}
+
+/** The loudest 50 ms of a hit, in decibels: the moment a drum is heard by. */
+function loudness(samples: Float32Array): number {
+  const window = Math.round(SAMPLE_RATE * 0.05) * 2;
+  let loudest = 0;
+  for (let start = 0; start + window <= samples.length; start += window / 5) {
+    let sum = 0;
+    for (let i = start; i < start + window; i++) sum += samples[i] * samples[i];
+    loudest = Math.max(loudest, sum / window);
+  }
+  return 10 * Math.log10(loudest);
+}
+
+const decibels = (gain: number): number => 20 * Math.log10(gain);
+
+const generalUserHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser], key)]));
+
+describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sound', (kit) => {
+  const kitBytes = fileBytes(`public/${kit.file}`);
+  const kitHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser, kitBytes], key)]));
+
+  it('plays a recording of its own, not the GeneralUser GS sound, for every piece of the drawn kit', () => {
+    const alike = PIECE_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.5);
+    expect(alike).toEqual([]);
+  });
+
+  it('leaves no percussion key silent: every key GeneralUser GS plays still sounds', () => {
+    // GeneralUser GS peaks between 0.017 and 0.064 for these hits; a key with no sound renders zeros.
+    const silent = PERCUSSION_KEYS.filter((key) => peakOf(kitHits.get(key)!) < 0.001);
+    expect(silent).toEqual([]);
+  });
+
+  it('keeps the GeneralUser GS sound for every key that is not a piece of the drawn kit', () => {
+    const changed = OTHER_KEYS.filter((key) => likeness(kitHits.get(key)!, generalUserHits.get(key)!) < 0.999);
+    expect(changed).toEqual([]);
+  });
+
+  it('is as loud as General MIDI on every key once the player applies its gain', () => {
+    const off = PERCUSSION_KEYS.map((key) => ({
+      key,
+      decibels: loudness(kitHits.get(key)!) + decibels(kit.gain) - loudness(generalUserHits.get(key)!),
+    })).filter((entry) => Math.abs(entry.decibels) > 1);
+    expect(off).toEqual([]);
+  });
+});

@@ -7,6 +7,7 @@ import {
   sanitizeSettings,
   stepSpeed,
   writeSettings,
+  type PracticeSettings,
   type SettingsStorage,
 } from '../../src/practice/settings';
 
@@ -46,7 +47,15 @@ describe('speed', () => {
 
 // Task goal (5): settings persist on the device in local storage.
 describe('saved settings', () => {
-  const chosen = { speedPercent: 70, countIn: true, metronome: true, drumsVolume: 0, bandVolume: 80, drumsMuted: true };
+  const chosen: PracticeSettings = {
+    speedPercent: 70,
+    countIn: true,
+    metronome: true,
+    drumsVolume: 0,
+    bandVolume: 80,
+    drumsMuted: true,
+    kitSound: 'jazz',
+  };
 
   it('reads back what was written', () => {
     const storage = memoryStorage();
@@ -65,6 +74,7 @@ describe('saved settings', () => {
       'drumsVolume',
       'bandVolume',
       'drumsMuted',
+      'kitSound',
     ]);
   });
 
@@ -80,6 +90,15 @@ describe('saved settings', () => {
     expect(
       sanitizeSettings({ speedPercent: 900, countIn: 'yes', metronome: true, drumsVolume: -4, bandVolume: 'loud' }),
     ).toEqual({ ...DEFAULT_SETTINGS, speedPercent: 125, metronome: true, drumsVolume: 0 });
+  });
+
+  // Kit sound request: the player picks a kit, with Rock and Jazz among the choices, and the natural kits are what they hear first.
+  it('keeps a picked kit sound, and starts a first visit and repairs an unknown pick with the Rock kit', () => {
+    expect(sanitizeSettings({ kitSound: 'jazz' }).kitSound).toBe('jazz');
+    expect(sanitizeSettings({ kitSound: 'midi' }).kitSound).toBe('midi');
+    expect(readSettings(memoryStorage()).kitSound).toBe('rock');
+    expect(sanitizeSettings({ kitSound: 'polka' }).kitSound).toBe('rock');
+    expect(sanitizeSettings({ kitSound: 3 }).kitSound).toBe('rock');
   });
 
   it('survives storage that throws, as private browsing in Safari did', () => {

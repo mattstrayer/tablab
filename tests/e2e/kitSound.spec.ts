@@ -1,0 +1,110 @@
+import { readFileSync } from 'node:fs';
+import { importer, midi, Settings, synth } from '@coderline/alphatab';
+import { expect, test, type Page } from '@playwright/test';
+import { DEMO_GROOVE_TEX } from '../../src/demo/demoGroove';
+import { KIT_SOUNDS } from '../../src/player/kitSounds';
+import { installAudioMeter, peak, resetPeak } from './audioMeter';
+
+// Kit sound request: free drum kit sounds with a couple of options, such as rock and jazz, that the player picks
+// from, so the kit sounds natural rather than like MIDI. The demo groove, which plays with no file open, is drums
+// only, so every sound these tests hear is the kit.
+
+const positionMs = (page: Page) => async () =>
+  Number(await page.getByTestId('position').getAttribute('data-position-ms'));
+
+/** The kit sound files the page has fetched from the site, by file name. */
+function watchKitFiles(page: Page): string[] {
+  const fetched: string[] = [];
+  page.on('response', (response) => {
+    const match = /\/kits\/([^/]+\.sf3)$/.exec(new URL(response.url()).pathname);
+    if (match && response.ok()) fetched.push(match[1]);
+  });
+  return fetched;
+}
+
+async function openApp(page: Page): Promise<void> {
+  await installAudioMeter(page);
+  await page.goto('/');
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+}
+
+/**
+ * The loudest sample of the demo groove as alphaTab renders it offline, with GeneralUser GS loaded and then the
+ * kit's own file, as the page loads them. The page's player makes up the kit's gain on top.
+ */
+function renderedPeak(kitFile: string | null): number {
+  const score = importer.ScoreLoader.loadAlphaTex(DEMO_GROOVE_TEX);
+  const file = new midi.MidiFile();
+  new midi.MidiFileGenerator(score, new Settings(), new midi.AlphaSynthMidiFileHandler(file)).generate();
+  const exporter = new synth.AlphaSynthAudioExporter(new synth.AudioExportOptions());
+  exporter.loadSoundFont(new Uint8Array(readFileSync('node_modules/@coderline/alphatab/dist/soundfont/default.sf3')));
+  if (kitFile) exporter.loadSoundFont(new Uint8Array(readFileSync(`public/${kitFile}`)));
+  exporter.loadMidiFile(file);
+  let loudest = 0;
+  for (let chunk = exporter.render(500); chunk; chunk = exporter.render(500)) {
+    for (const sample of chunk.samples) loudest = Math.max(loudest, Math.abs(sample));
+  }
+  return loudest;
+}
+
+test('the kit sound starts on Rock and offers Jazz and General MIDI, and only a picked kit is fetched', async ({ page }) => {
+  const fetched = watchKitFiles(page);
+  await openApp(page);
+  const picker = page.getByRole('combobox', { name: 'Kit sound' });
+
+  await expect(picker).toBeInViewport();
+  await expect(picker.locator('option')).toHaveText(['Rock', 'Jazz', 'General MIDI']);
+  await expect(picker).toHaveValue('rock');
+  await expect(picker).toHaveAttribute('data-loaded', 'rock');
+  expect(fetched).toEqual(['rock.sf3']);
+
+  await picker.selectOption({ label: 'General MIDI' });
+  await expect(picker).toHaveAttribute('data-loaded', 'midi');
+  expect(fetched).toEqual(['rock.sf3']);
+
+  await picker.selectOption({ label: 'Jazz' });
+  await expect(picker).toHaveAttribute('data-loaded', 'jazz');
+  expect(fetched).toEqual(['rock.sf3', 'jazz.sf3']);
+  await expect(page.getByTestId('message')).toHaveCount(0);
+});
+
+// What is heard tells the kits apart: with each kit's recordings and its gain the groove peaks at a level of its
+// own. Rock without its recordings would peak 41% higher and without its gain 32% lower; Jazz 42% and 54%.
+for (const kit of KIT_SOUNDS) {
+  test(`the drums play the ${kit.label} kit sound once it is picked`, async ({ page }) => {
+    await openApp(page);
+    const picker = page.getByTestId('kit-sound');
+    await picker.selectOption(kit.id);
+    await expect(picker).toHaveAttribute('data-loaded', kit.id);
+
+    await resetPeak(page);
+    await page.getByTestId('play-button').click();
+    await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+    // The groove lasts 10.43 s and stops at its end.
+    await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'false', { timeout: 30_000 });
+
+    const expected = renderedPeak(kit.file) * kit.gain;
+    const heard = await peak(page)();
+    expect(heard).toBeGreaterThan(expected * 0.9);
+    expect(heard).toBeLessThan(expected * 1.1);
+  });
+}
+
+// alphaTab pauses a playing song when it is given a new sound font, which a pick would otherwise leave paused.
+test('a kit sound picked while the song plays takes over without stopping it', async ({ page }) => {
+  await openApp(page);
+  const picker = page.getByTestId('kit-sound');
+  await page.getByTestId('loop').click();
+  await page.getByTestId('play-button').click();
+  await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(1000);
+
+  await picker.selectOption({ label: 'Jazz' });
+  await expect(picker).toHaveAttribute('data-loaded', 'jazz');
+  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+  await resetPeak(page);
+  const from = await positionMs(page)();
+  // The loop is the whole groove, 10.43 s, so a position 1.5 s on is the song still moving, not a loop starting over.
+  await expect.poll(async () => ((await positionMs(page)()) - from + 10_430) % 10_430, { timeout: 20_000 }).toBeGreaterThan(1500);
+  expect(await peak(page)()).toBeGreaterThan(0.01);
+  await expect(page.getByTestId('play-button')).toHaveText('Pause');
+});

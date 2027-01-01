@@ -102,14 +102,31 @@ describe('practice settings', () => {
     practice.setDrumsVolume(40);
     practice.setBandVolume(60);
     practice.toggleDrumsMuted();
+    practice.setKitSound('jazz');
 
-    const expected = { speedPercent: 70, countIn: true, metronome: true, drumsVolume: 40, bandVolume: 60, drumsMuted: true };
+    const expected = {
+      speedPercent: 70,
+      countIn: true,
+      metronome: true,
+      drumsVolume: 40,
+      bandVolume: 60,
+      drumsMuted: true,
+      kitSound: 'jazz',
+    };
     expect(calls.settings.at(-1)).toEqual(expected);
     expect(JSON.parse(data[SETTINGS_STORAGE_KEY])).toEqual(expected);
   });
 
   it('starts from what was saved', () => {
-    const saved = { speedPercent: 55, countIn: true, metronome: false, drumsVolume: 10, bandVolume: 90, drumsMuted: true };
+    const saved = {
+      speedPercent: 55,
+      countIn: true,
+      metronome: false,
+      drumsVolume: 10,
+      bandVolume: 90,
+      drumsMuted: true,
+      kitSound: 'midi',
+    };
     const { storage } = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify(saved) });
     expect(createPractice(() => null, storage).settings.value).toEqual(saved);
   });

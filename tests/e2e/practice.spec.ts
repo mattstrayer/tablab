@@ -404,8 +404,10 @@ test('the arrow keys stay inside the loop', async ({ page }) => {
 });
 
 // Task goal (5): settings persist on the device in local storage, and files are never stored.
+// Kit sound request: the kit sound the player picks is one of those settings.
 test('keeps the practice settings between visits and stores no file', async ({ page }) => {
   await openApp(page, 'guitar-and-drums.gp');
+  await page.getByTestId('kit-sound').selectOption({ label: 'Jazz' });
   await page.getByTestId('speed-slider').fill('75');
   await page.getByTestId('count-in').click();
   await page.getByTestId('metronome').click();
@@ -425,6 +427,8 @@ test('keeps the practice settings between visits and stores no file', async ({ p
   await expect(page.getByTestId('mute-drums')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('drums-volume')).toHaveValue('40');
   await expect(page.getByTestId('band-volume')).toHaveValue('60');
+  await expect(page.getByTestId('kit-sound')).toHaveValue('jazz');
+  await expect(page.getByTestId('kit-sound')).toHaveAttribute('data-loaded', 'jazz');
   // The loop and the file belong to the visit, not the device.
   await expect(page.getByTestId('file-name')).toHaveText('Kitlight demo groove');
   await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'false');
@@ -432,7 +436,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
   const stored = await page.evaluate(async () => ({
     local: Object.fromEntries(Object.entries(localStorage)),
     sessionKeys: Object.keys(sessionStorage),
-    // Every path the device keeps in Cache Storage: the sound font only, never a tab file.
+    // Every path the device keeps in Cache Storage: the sound font and kit sounds only, never a tab file.
     cachedPaths: 'caches' in window
       ? await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname))).then((lists) => lists.flat())
       : [],
@@ -446,10 +450,11 @@ test('keeps the practice settings between visits and stores no file', async ({ p
       drumsVolume: 40,
       bandVolume: 60,
       drumsMuted: true,
+      kitSound: 'jazz',
     }),
   });
   expect(stored.sessionKeys).toEqual([]);
-  expect(stored.cachedPaths.every((path) => path.endsWith('/soundfont/default.sf3'))).toBe(true);
+  expect(stored.cachedPaths.filter((path) => !/\/(soundfont\/default|kits\/(rock|jazz))\.sf3$/.test(path))).toEqual([]);
   expect(stored.databases).toEqual([]);
 });
 
@@ -487,6 +492,7 @@ test('every control has a name and a place in the Tab order', async ({ page, bro
     ['spinbutton', 'To bar', 'loop-to'],
     ['button', 'Count-in, one bar', 'count-in'],
     ['button', 'Mute drums', 'mute-drums'],
+    ['combobox', 'Kit sound', 'kit-sound'],
     ['slider', 'Drums volume', 'drums-volume'],
     ['slider', 'Band volume', 'band-volume'],
   ];

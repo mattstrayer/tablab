@@ -1,6 +1,8 @@
-// Keeps the sound font on the device after its first download, so later visits start playing without it.
-// The font is about 4 MB; the page fetches it from the same path after the first paint.
+// Keeps the sound font and each kit sound on the device after its first download, so later visits start playing
+// without them. The font is about 4 MB and a kit about 2 MB; the page fetches them from the same paths after the
+// first paint.
 const CACHE = 'kitlight-soundfont-v1';
+const SOUND_FOLDERS = ['/soundfont/', '/kits/'];
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -15,7 +17,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || !url.pathname.includes('/soundfont/')) return;
+  if (event.request.method !== 'GET' || !SOUND_FOLDERS.some((folder) => url.pathname.includes(folder))) return;
   event.respondWith(cacheFirst(event.request));
 });
 

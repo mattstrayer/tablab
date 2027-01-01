@@ -1,3 +1,5 @@
+import { DEFAULT_KIT_SOUND, isKitSoundId, type KitSoundId } from '../player/kitSounds';
+
 export const SPEED_MIN_PERCENT = 25;
 export const SPEED_MAX_PERCENT = 125;
 export const SPEED_STEP_PERCENT = 5;
@@ -12,6 +14,8 @@ export interface PracticeSettings {
   /** 0 to 100, as a share of the volume the file gives every track that is not a drum track. */
   bandVolume: number;
   drumsMuted: boolean;
+  /** The drum sounds the visitor picked. */
+  kitSound: KitSoundId;
 }
 
 export const DEFAULT_SETTINGS: Readonly<PracticeSettings> = {
@@ -21,6 +25,7 @@ export const DEFAULT_SETTINGS: Readonly<PracticeSettings> = {
   drumsVolume: 100,
   bandVolume: 100,
   drumsMuted: false,
+  kitSound: DEFAULT_KIT_SOUND,
 };
 
 export const SETTINGS_STORAGE_KEY = 'kitlight.practice.v1';
@@ -61,6 +66,7 @@ export function sanitizeSettings(value: unknown): PracticeSettings {
     drumsVolume: volume('drumsVolume'),
     bandVolume: volume('bandVolume'),
     drumsMuted: flag('drumsMuted'),
+    kitSound: isKitSoundId(raw.kitSound) ? raw.kitSound : DEFAULT_SETTINGS.kitSound,
   };
 }
 

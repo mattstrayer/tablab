@@ -10,7 +10,8 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "make-samples": "node scripts/make-sample-gp.mjs"
+    "make-samples": "node scripts/make-sample-gp.mjs",
+    "make-kits": "node scripts/make-kits.mjs"
   },
   "dependencies": {
     "@coderline/alphatab": "^1.10.0",

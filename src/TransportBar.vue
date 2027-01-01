@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import KitSoundPicker from './KitSoundPicker.vue';
 import { formatClock, type PlayerState } from './player/usePlayer';
 import { SPEED_MAX_PERCENT, SPEED_MIN_PERCENT, SPEED_STEP_PERCENT } from './practice/settings';
 
 const props = defineProps<{
   player: PlayerState;
+  /** The upright phone arrangement, where the More sheet holds what the top bar has no room for. */
+  phone: boolean;
   /** On an upright phone, whether the drum tab is shown in place of the notation. */
   tabShown: boolean;
 }>();
@@ -173,6 +176,8 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
         :disabled="!player.hasDrums.value"
         @click="practice.toggleDrumsMuted()"
       >Mute drums</button>
+
+      <KitSoundPicker v-if="phone" :player="player" />
 
       <label class="field slider-field">
         <span>Drums volume</span>

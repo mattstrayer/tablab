@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import type { KitSoundId } from '../player/kitSounds';
 import { clampBar, type BarRange } from './bars';
 import {
   clampSpeed,
@@ -27,7 +28,7 @@ export function browserStorage(): SettingsStorage | null {
 }
 
 /**
- * The practice controls' state. Speed, count-in, click and the mix are saved on the device and
+ * The practice controls' state. Speed, count-in, click, the mix and the kit sound are saved on the device and
  * handed to the player; the loop and the bar numbers belong to the open file and are not saved.
  */
 export function createPractice(engine: () => PracticeEngine | null, storage: SettingsStorage | null) {
@@ -63,6 +64,7 @@ export function createPractice(engine: () => PracticeEngine | null, storage: Set
     setDrumsVolume: (percent: number) => change({ drumsVolume: clampVolume(percent) }),
     setBandVolume: (percent: number) => change({ bandVolume: clampVolume(percent) }),
     toggleDrumsMuted: () => change({ drumsMuted: !settings.value.drumsMuted }),
+    setKitSound: (kitSound: KitSoundId) => change({ kitSound }),
 
     toggleLoop(): void {
       if (barCount.value === 0) return;

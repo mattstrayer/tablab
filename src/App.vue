@@ -6,6 +6,7 @@ import { usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
 import About from './About.vue';
 import DrumKit from './kit/DrumKit.vue';
+import KitSoundPicker from './KitSoundPicker.vue';
 import DrumTab from './tab/DrumTab.vue';
 import TransportBar from './TransportBar.vue';
 
@@ -102,6 +103,7 @@ function onTrackChange(event: Event): void {
           </option>
         </select>
       </label>
+      <KitSoundPicker v-if="!phone" :player="player" />
       <a class="button about-link" href="#about">About</a>
     </header>
 
@@ -134,7 +136,7 @@ function onTrackChange(event: Event): void {
 
     <DrumKit v-if="player.kitVisible.value" :pieces="player.kit.pieces" :others="player.kit.others.value" />
 
-    <TransportBar :player="player" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
+    <TransportBar :player="player" :phone="phone" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
 
     <About v-if="aboutOpen" />
   </div>

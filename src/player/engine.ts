@@ -14,6 +14,7 @@ import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoo
 import type { PracticeSettings } from '../practice/settings';
 import { QUARTER_NOTE_TICKS, drumTabOf, type DrumTab, type TabCursor } from '../tab/drumTab';
 import { IdleAudio } from './idleAudio';
+import { kitSoundOf, type KitSoundId } from './kitSounds';
 import { OutputWatchdog } from './outputWatchdog';
 import { unreadableFileMessage } from './tabFiles';
 import { articulationNames, defaultTrackIndex, isPercussionTrack, trackChoices, type TrackChoice } from './tracks';
@@ -52,6 +53,8 @@ export interface EngineEvents {
   onPosition(currentMs: number, endMs: number): void;
   onSound(state: SoundState): void;
   onAudioOutput(output: AudioOutput): void;
+  /** The kit sound the player has loaded and plays the drums with: General MIDI when the picked kit's file could not be fetched. */
+  onKitSound(id: KitSoundId): void;
   onMessage(message: string | null): void;
 }
 
@@ -77,7 +80,15 @@ export class KitlightEngine {
   private _watchdog!: OutputWatchdog;
   private _idleAudio!: IdleAudio;
   private _soundFontRequested = false;
-  private _soundBytes: Uint8Array | null = null;
+  /** Sound files asked for, by path. One that could not be fetched is asked for again the next time it is wanted. */
+  private _soundFiles = new Map<string, Promise<Uint8Array | null>>();
+  /** What the player was last given to play with: GeneralUser GS, and on top of it the file of `kit` when it has one. */
+  private _sound: { font: Uint8Array; kit: ReturnType<typeof kitSoundOf>; kitFile: Uint8Array | null } | null = null;
+  /** Sound fonts given to the player that it has not loaded yet. */
+  private _soundLoads = 0;
+  /** The song was playing when the player was given new sound fonts, which pauses it. */
+  private _resumeAfterSound = false;
+  private _kitSoundFailed = false;
   private _soundReady = false;
   private _pending: { name: string; bytes: Uint8Array } | null = null;
   private _current: { name: string; bytes: Uint8Array | null } = { name: DEMO_GROOVE_NAME, bytes: null };
@@ -106,12 +117,12 @@ export class KitlightEngine {
     this._loadCurrent();
   }
 
-  /** Starts fetching the bundled sound font; call it after the first paint. */
+  /** Starts fetching the bundled sound font and the picked kit sound; call it after the first paint. */
   loadSoundFont(): void {
     if (this._soundFontRequested || this._destroyed) return;
     this._soundFontRequested = true;
     this._events.onSound('loading');
-    void this._downloadSoundFont();
+    void this._loadSound();
   }
 
   openBytes(name: string, bytes: Uint8Array): void {
@@ -130,15 +141,20 @@ export class KitlightEngine {
   }
 
   playPause(): void {
+    // The visitor's own press decides from here on whether the song plays.
+    this._resumeAfterSound = false;
     // Resumed inside the press itself: some browsers allow a resume only there.
     if (this._api.playerState !== synth.PlayerState.Playing) this._idleAudio.playing();
     this._api.playPause();
   }
 
   setPractice(settings: PracticeSettings): void {
+    const kitSoundChanged = settings.kitSound !== this._practice.kitSound;
     this._practice = { ...settings };
     this._applyPractice();
     this._applyMix();
+    // Before the sound is asked for, loadSoundFont reads the pick itself.
+    if (kitSoundChanged && this._soundFontRequested) void this._loadSound();
   }
 
   /** Loops the given bars, or stops looping when `range` is null. */
@@ -199,6 +215,7 @@ export class KitlightEngine {
 
   private _create(output: AudioOutput): void {
     this._soundReady = false;
+    this._soundLoads = 0;
     this._watchdog = new OutputWatchdog(WORKLET_TIMEOUT_MS, () => this._fallBackToScriptProcessor());
     this._events.onAudioOutput(output);
 
@@ -239,6 +256,12 @@ export class KitlightEngine {
     api.scoreLoaded.on((score) => this._onScoreLoaded(score));
     api.midiLoaded.on(() => this._onRebuiltTimeline());
     api.error.on(() => this._onError());
+    api.soundFontLoaded.on(() => {
+      if (this._soundLoads > 0) this._soundLoads--;
+      if (this._soundLoads > 0 || !this._sound) return;
+      this._events.onKitSound(this._sound.kit.id);
+      this._resumeAfterNewSound();
+    });
     api.playerReady.on(() => {
       this._watchdog.ready();
       this._soundReady = true;
@@ -265,9 +288,16 @@ export class KitlightEngine {
 
   private _applyPractice(): void {
     const { speedPercent, countIn, metronome } = this._practice;
+    const gain = this._percussionGain();
     this._api.playbackSpeed = speedPercent / 100;
-    this._api.countInVolume = countIn ? 1 : 0;
-    this._api.metronomeVolume = metronome ? 1 : 0;
+    // The count-in and the click are percussion of the kit sound too.
+    this._api.countInVolume = countIn ? gain : 0;
+    this._api.metronomeVolume = metronome ? gain : 0;
+  }
+
+  /** What makes up for the level a recorded kit is built under; 1 until the player has been given one. */
+  private _percussionGain(): number {
+    return this._sound?.kit.gain ?? 1;
   }
 
   /** Drum tracks and the rest of the band are set apart by whether their staff is percussion. */
@@ -278,7 +308,7 @@ export class KitlightEngine {
     const band = score.tracks.filter((track) => !isPercussionTrack(track));
     // alphaTab sets volume and mute per MIDI channel, and every drum track shares channel 9, so each is one call.
     if (drums.length > 0) {
-      this._api.changeTrackVolume(drums, this._practice.drumsVolume / 100);
+      this._api.changeTrackVolume(drums, (this._practice.drumsVolume / 100) * this._percussionGain());
       this._api.changeTrackMute(drums, this._practice.drumsMuted);
     }
     if (band.length > 0) this._api.changeTrackVolume(band, this._practice.bandVolume / 100);
@@ -385,31 +415,77 @@ export class KitlightEngine {
     this._api.destroy();
     this._create('script-processor');
     this._loadCurrent();
-    if (this._soundFontRequested && this._soundBytes) {
+    if (this._sound) {
       this._events.onSound('loading');
-      this._giveSoundFontToPlayer();
+      this._giveSoundToPlayer();
     }
+  }
+
+  /**
+   * Fetches GeneralUser GS and the file of the picked kit sound, then gives both to the player. A kit whose file
+   * cannot be fetched leaves the drums to GeneralUser GS and says so.
+   */
+  private async _loadSound(): Promise<void> {
+    const kit = kitSoundOf(this._practice.kitSound);
+    const [font, kitFile] = await Promise.all([
+      this._soundFile(SOUND_FONT_FILE),
+      kit.file ? this._soundFile(kit.file) : null,
+    ]);
+    // A later pick overtook this one while its file was on the way.
+    if (this._destroyed || kit.id !== this._practice.kitSound) return;
+    if (!font) {
+      // Without a sound font there is no sound at all; a kit that fails after the first one keeps the sound there is.
+      if (!this._sound) this._events.onSound('failed');
+      return;
+    }
+    const failed = kit.file !== null && kitFile === null;
+    if (failed) this._events.onMessage(`The ${kit.label} kit sound could not load, so the drums play General MIDI for now.`);
+    else if (this._kitSoundFailed) this._events.onMessage(null);
+    this._kitSoundFailed = failed;
+    this._sound = { font, kit: kitFile ? kit : kitSoundOf('midi'), kitFile };
+    this._giveSoundToPlayer();
   }
 
   // alphaTab's download by URL gives no signal that it finished, and the watchdog starts its
-  // clock from that moment, so the page fetches the sound font itself.
-  private async _downloadSoundFont(): Promise<void> {
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}${SOUND_FONT_FILE}`);
-      if (!response.ok) throw new Error(`Sound font request failed with status ${response.status}`);
-      this._soundBytes = new Uint8Array(await response.arrayBuffer());
-    } catch {
-      if (!this._destroyed) this._events.onSound('failed');
-      return;
+  // clock from that moment, so the page fetches the sound files itself.
+  private _soundFile(path: string): Promise<Uint8Array | null> {
+    let request = this._soundFiles.get(path);
+    if (!request) {
+      request = fetchBytes(`${import.meta.env.BASE_URL}${path}`);
+      this._soundFiles.set(path, request);
+      void request.then((bytes) => {
+        if (!bytes) this._soundFiles.delete(path);
+      });
     }
-    if (!this._destroyed) this._giveSoundFontToPlayer();
+    return request;
   }
 
-  private _giveSoundFontToPlayer(): void {
-    if (!this._soundBytes) return;
-    // A copy, because the player may take ownership of the buffer it is given.
-    this._api.loadSoundFont(this._soundBytes.slice(), false);
+  private _giveSoundToPlayer(): void {
+    const sound = this._sound;
+    if (!sound) return;
+    const api = this._api;
+    // alphaTab pauses a playing song when it is given a sound font after its first.
+    if (api.playerState === synth.PlayerState.Playing) this._resumeAfterSound = true;
+    // Copies, because the player may take ownership of a buffer it is given.
+    api.loadSoundFont(sound.font.slice(), false);
+    this._soundLoads++;
+    if (sound.kitFile) {
+      // alphaTab plays a preset from the sound font loaded last, so the kit's percussion takes the place of the first font's.
+      api.loadSoundFont(sound.kitFile.slice(), true);
+      this._soundLoads++;
+    }
+    this._applyPractice();
+    this._applyMix();
     this._watchdog.loaded('soundFont');
+  }
+
+  /** Plays on from where the new sound fonts paused the song, without a count-in: the song was already playing. */
+  private _resumeAfterNewSound(): void {
+    if (!this._resumeAfterSound) return;
+    this._resumeAfterSound = false;
+    this._api.countInVolume = 0;
+    this._api.play();
+    this._applyPractice();
   }
 
   private _loadCurrent(): void {
@@ -506,6 +582,16 @@ function whollyInView(box: { x: number; y: number; w: number; h: number }, host:
   const x = drawn.left + box.x;
   const y = drawn.top + box.y;
   return x >= left && x + box.w <= left + viewport.clientWidth && y >= top && y + box.h <= top + viewport.clientHeight;
+}
+
+/** The bytes at `url`, or null when they cannot be fetched. */
+async function fetchBytes(url: string): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch(url);
+    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The audio context of the player's Web Audio output. Once it is read, alphaTab no longer suspends the context itself. */

@@ -11,7 +11,7 @@
     <h3>Your files never leave this device</h3>
     <p>
       Kitlight reads the tab file you open in your own browser. The file is never uploaded, and the site has no
-      accounts, analytics, ads or backend. The page loads the app and its sound font from the site, and nothing else.
+      accounts, analytics, ads or backend. The page loads the app and its sounds from the site, and nothing else.
     </p>
 
     <h3>Credits and licences</h3>
@@ -23,10 +23,23 @@
         Licence text: <a href="licences/alphaTab-MPL-2.0.txt">MPL-2.0</a>.
       </li>
       <li>
-        <b>GeneralUser GS</b> version 2.0.3, by S. Christian Collins, is the sound font the drums and the band play
-        with. It is licensed under the GeneralUser GS License v2.0.
+        <b>GeneralUser GS</b> version 2.0.3, by S. Christian Collins, is the sound font the band plays with, and the
+        drums too when the kit sound is General MIDI. The Rock and Jazz kit sounds keep its percussion for every
+        sound that is not a piece of the drawn kit, such as a cowbell, and for the click. It is licensed under the
+        GeneralUser GS License v2.0.
         Website: <a href="https://www.schristiancollins.com/generaluser.php">schristiancollins.com</a>.
         Licence text: <a href="licences/GeneralUser-GS-licence.txt">GeneralUser GS License v2.0</a>.
+      </li>
+      <li data-testid="kit-sound-credits">
+        The <b>Rock</b> and <b>Jazz</b> kit sounds are recordings of real drums. Rock plays
+        <b>Big Rusty Drums</b> by Karoryfer Samples, and Jazz plays <b>Virtuosity Drums</b> by Versilian Studios and
+        Karoryfer Samples. Both libraries are dedicated to the public domain under CC0 1.0 Universal. For Kitlight,
+        each hit's microphones are mixed to one channel, trimmed, brought to one level and packed into a sound font.
+        Sources:
+        <a href="https://github.com/sfzinstruments/karoryfer.big-rusty-drums">github.com/sfzinstruments/karoryfer.big-rusty-drums</a>
+        and
+        <a href="https://github.com/sfzinstruments/virtuosity_drums">github.com/sfzinstruments/virtuosity_drums</a>.
+        Licence text: <a href="licences/CC0-1.0.txt">CC0 1.0 Universal</a>.
       </li>
       <li>
         <b>Bravura</b> is the music font the notation is drawn with, by Steinberg Media Technologies GmbH. It is

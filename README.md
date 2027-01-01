@@ -2,11 +2,11 @@
 
 A web app that opens a Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) or MusicXML tab file from your own device, draws the drum track as notation and as a drum tab, plays it back and lights a drawn drum kit as each hit sounds. Files are read in the browser and never uploaded; the app has no accounts, analytics, ads or backend.
 
-Built with Vite, Vue 3, TypeScript and [alphaTab](https://www.alphatab.net/) (MPL-2.0), which draws the notation and plays it with its synthesizer and the bundled GeneralUser GS sound font.
+Built with Vite, Vue 3, TypeScript and [alphaTab](https://www.alphatab.net/) (MPL-2.0), which draws the notation and plays it with its synthesizer, the bundled GeneralUser GS sound font and a choice of recorded drum kits (Rock and Jazz).
 
 The site is published at https://mattstrayer.github.io/kitlight/. The workflow in `.github/workflows/pages.yml` builds it and deploys it to GitHub Pages on every merge to `main`, with the sub-path set by `KITLIGHT_BASE`.
 
-Kitlight's own code is all rights reserved, copyright 2026 Kitlight, and is not published under an open-source licence. The third-party parts keep their own licences, credited on the site's About page with their licence texts in `public/licences`: alphaTab (MPL-2.0), GeneralUser GS (its own licence v2.0) and the Bravura font (SIL Open Font License 1.1). Kitlight is not affiliated with TabToolkit or Agile Partners.
+Kitlight's own code is all rights reserved, copyright 2026 Kitlight, and is not published under an open-source licence. The third-party parts keep their own licences, credited on the site's About page with their licence texts in `public/licences`: alphaTab (MPL-2.0), GeneralUser GS (its own licence v2.0), the Bravura font (SIL Open Font License 1.1) and the drum recordings of the kit sounds (CC0 1.0 Universal; see [Kit sounds](#kit-sounds)). Kitlight is not affiliated with TabToolkit or Agile Partners.
 
 ## Develop
 
@@ -17,20 +17,37 @@ pnpm typecheck
 pnpm test         # Vitest unit tests
 pnpm test:e2e     # Playwright (also covers the About page and the sound font cache): a desktop window in Chromium, Firefox and WebKit, and an iPhone-sized window in Chromium and WebKit (builds and serves the app)
 pnpm make-samples # rewrite the sample files in tests/fixtures from alphaTex written for Kitlight
+pnpm make-kits    # rebuild the kit sounds in public/kits from their recordings (needs git and ffmpeg with libvorbis)
 ```
 
 ## How it fits together
 
 - `src/player/engine.ts` is the only module that creates and drives the alphaTab player (`src/kit/drumHits.ts` reads its MIDI events and runs alphaTab's MIDI generator on its own, never the player): it loads a file's bytes with `api.load`, draws the first percussion track, and plays with `PlayerMode.EnabledSynthesizer`.
-- `public/sw.js` keeps the sound font in the browser's cache after its first download, so later visits read it from the device. It is registered from `src/main.ts`.
+- `public/sw.js` keeps the sound font and each kit sound in the browser's cache after its first download, so later visits read them from the device. It is registered from `src/main.ts`.
 - `src/player/usePlayer.ts` loads `engine.ts`, and with it alphaTab's 1.6 MB script, after the page's first paint, so the controls appear before the script arrives. A file picked before the engine loads waits and opens as soon as it does.
 - `vite.config.ts` copies only the Bravura woff2 and the default sound font from alphaTab's package into `public/`; alphaTab's plugin would copy all of its fonts and sound fonts.
-- The sound font is fetched after the first paint. Audio starts on an audio worklet; if the worklet has not reported ready a few seconds after everything is loaded, `src/player/outputWatchdog.ts` rebuilds the player on `PlayerOutputMode.WebAudioScriptProcessor`. The rebuilt player loads the open score again and keeps the visitor's track, position and loop.
+- The sound font and the picked kit sound are fetched after the first paint. Audio starts on an audio worklet; if the worklet has not reported ready a few seconds after everything is loaded, `src/player/outputWatchdog.ts` rebuilds the player on `PlayerOutputMode.WebAudioScriptProcessor`. The rebuilt player loads the open score again and keeps the visitor's track, position and loop.
 - alphaTab reports playback positions only from its audio thread, which sends none until the audio worklet has loaded. Until then `engine.ts` shows each move of playback itself (a loop, the arrow keys, a click on the notation or the drum tab) on the bar readout, the clock, the drum tab and the notation cursor, the last through alphaTab's own cursor update, which has no public API.
 - alphaTab scrolls the notation to its cursor only while a song plays. For a move of playback while paused (a loop, the arrow keys, a click on the drum tab), `engine.ts` scrolls the notation as playback would, through alphaTab's `scrollToBeat`, when the bar moved to is not wholly in view.
 - `src/player/idleAudio.ts` suspends the audio 30 seconds after playback stops and resumes it on every Play. alphaTab's own handling suspended it 250 ms after a pause and sent no resume for a Play during that suspend, which left Firefox playing nothing.
 - `src/demo/demoGroove.ts` is an original four-bar groove that plays when no file is open. No song is bundled.
 - `tests/fixtures` holds sample files written for Kitlight (`repeat-groove.gp` has repeat signs and a first and second ending), and two of alphaTab's own feature samples, `Drums.gp5` and `Percussion.gp`, copied unchanged from its repository (MPL-2.0).
+
+## Kit sounds
+
+The Kit sound control (`src/KitSoundPicker.vue`), in the top bar beside the track picker and on an upright phone in the More sheet, picks what the drums play with: Rock, Jazz or General MIDI. Rock and Jazz are recordings of real drums; General MIDI is the percussion of GeneralUser GS, which was all the drums had before.
+
+| Kit sound | Recordings | By | Licence | Source, at the commit the kit is built from |
+| --- | --- | --- | --- | --- |
+| Rock, `public/kits/rock.sf3` | Big Rusty Drums | Karoryfer Samples | CC0 1.0 Universal | https://github.com/sfzinstruments/karoryfer.big-rusty-drums at `f07ce00df34a46b6b08375be56fe116cf15782bc` |
+| Jazz, `public/kits/jazz.sf3` | Virtuosity Drums | Versilian Studios and Karoryfer Samples | CC0 1.0 Universal | https://github.com/sfzinstruments/virtuosity_drums at `9f04cf9a734527edfbb0a4eee1f674e45bbf71bc` |
+
+Both libraries carry the CC0 1.0 Universal text as their `LICENSE` file, kept here as `public/licences/CC0-1.0.txt`. Every key a kit does not record keeps the percussion of GeneralUser GS 2.0.3 by S. Christian Collins, copied unchanged from alphaTab's default sound font; its licence v2.0 (`public/licences/GeneralUser-GS-licence.txt`) allows the bank to be modified and repackaged. Each kit file names its sources and licences in its own comment field, and the About page credits them.
+
+- `scripts/kits/kits.mjs` says which recording plays each General MIDI key: the 21 keys of the drawn kit (`src/kit/mapping.ts`), with two to five recordings per piece from soft to loud, which microphones are mixed, and where each piece sits from left to right.
+- `scripts/make-kits.mjs` fetches only those recordings at the commits above, mixes each hit's microphones to one channel with ffmpeg, trims it, brings it to one peak level, encodes it as Ogg Vorbis and writes one SF3 sound font per kit with `scripts/kits/soundfont.mjs`. It then plays every key through alphaTab's own synthesizer and attenuates each kit key to the loudness of the GeneralUser GS key it replaces, so the balance inside the kit and against the band stays the one tabs were written for. A recorded hit at full level is still quieter than a GeneralUser GS one, so the whole kit is built that much lower, and the gain that makes it up is written to `src/player/kitSoundGains.json`.
+- `src/player/kitSounds.ts` lists the choices. `src/player/engine.ts` gives the player GeneralUser GS and then the picked kit's file: alphaTab plays a preset from the sound font loaded last, so the kit's percussion preset takes the place of the first one's. It multiplies the drum tracks' volume, the click and the count-in by the kit's gain. alphaTab pauses a playing song when it is given a sound font, so after a pick the engine plays on from the same place, without a count-in. A kit whose file cannot be fetched leaves the drums on General MIDI and says so.
+- The pick is saved with the other practice settings.
 
 ## The lit drum kit
 
@@ -53,7 +70,7 @@ alphaTab 1.10 draws a percussion track only as drum notation (it turns tablature
 ## Practice controls and layout
 
 - `src/TransportBar.vue` holds the controls: play and pause, speed from 25% to 125% in steps of 5, a loop over a range of bars (the From and To bar fields, or a drag across the notation), a one-bar count-in, a metronome click, and separate volumes for the drums and for every other track, with a button that mutes the drums. A muted or silenced drum track still lights the kit, so a drummer can play along.
-- `src/practice/usePractice.ts` keeps their state. `src/practice/settings.ts` saves speed, count-in, click, the two volumes and the drum mute in local storage under `kitlight.practice.v1`; the loop, the open file and its name are never stored. `src/player/engine.ts` hands the state to alphaTab (`playbackSpeed`, `playbackRange` with `isLooping`, `countInVolume`, `metronomeVolume`, `changeTrackVolume`, `changeTrackMute`). A new score starts every track at full volume, so the engine applies the saved mix on each `scoreLoaded`. Bars inside repeat signs play more than once, so a loop is the stretch of the timeline that plays only its bars (`loopSpan` in `src/practice/bars.ts`): a loop over the bars after a repeat does not play the repeated bars again.
+- `src/practice/usePractice.ts` keeps their state. `src/practice/settings.ts` saves speed, count-in, click, the two volumes, the drum mute and the kit sound in local storage under `kitlight.practice.v1`; the loop, the open file and its name are never stored. `src/player/engine.ts` hands the state to alphaTab (`playbackSpeed`, `playbackRange` with `isLooping`, `countInVolume`, `metronomeVolume`, `changeTrackVolume`, `changeTrackMute`). A new score starts every track at full volume, so the engine applies the saved mix on each `scoreLoaded`. Bars inside repeat signs play more than once, so a loop is the stretch of the timeline that plays only its bars (`loopSpan` in `src/practice/bars.ts`): a loop over the bars after a repeat does not play the repeated bars again.
 - Keyboard shortcuts, in `src/practice/shortcuts.ts`: Space plays and pauses, the arrow keys move by bar (inside the loop while one is set, and within the pass of a repeat that is playing), L toggles the loop, minus and plus change the speed. A control that has focus keeps the keys it uses itself, and Ctrl, Command and Alt combinations stay with the browser.
-- Layout: a phone held upright (`PHONE_QUERY` in `src/practice/usePhoneLayout.ts`) gets alphaTab's horizontal layout, the kit under it and thumb-sized buttons, with count-in, loop bars and volumes in a sheet opened by More, and a Tab button that lays the drum tab over the notation and back. Every other window, a phone held sideways included, gets the desktop arrangement: top bar, notation and drum tab side by side, kit, transport, with no page scroll. A window at most 520px tall (`SHORT_QUERY`) also shows the notation as one line, since a wrapped page would fill its short notation box with the title. The layout in use is on `.app` as `data-layout`.
+- Layout: a phone held upright (`PHONE_QUERY` in `src/practice/usePhoneLayout.ts`) gets alphaTab's horizontal layout, the kit under it and thumb-sized buttons, with count-in, loop bars, the kit sound and volumes in a sheet opened by More, and a Tab button that lays the drum tab over the notation and back. Every other window, a phone held sideways included, gets the desktop arrangement: top bar, notation and drum tab side by side, kit, transport, with no page scroll. A window at most 520px tall (`SHORT_QUERY`) also shows the notation as one line, since a wrapped page would fill its short notation box with the title. The layout in use is on `.app` as `data-layout`.
 - The Playwright tests read the audio the page sends to the speakers (`tests/e2e/audioMeter.ts`), so mute, volume, count-in and click are checked by what is heard, and read the colours the page draws (`tests/e2e/contrast.ts`) against WCAG AA.

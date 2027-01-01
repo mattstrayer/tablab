@@ -110,6 +110,22 @@ test('portrait: More opens the count-in, loop bars and volumes without moving th
   await expect(page.getByTestId('count-in')).toBeHidden();
 });
 
+// Kit sound request: the player picks a kit sound; on a phone the pick is in the More sheet, thumb-sized.
+test('portrait: the kit sound is picked in the More sheet', async ({ page }) => {
+  await openPhone(page);
+  const picker = page.getByTestId('kit-sound');
+  await expect(picker).toBeHidden();
+
+  await page.getByTestId('more').tap();
+  await expect(picker).toBeInViewport();
+  expect((await boxOf(picker)).height).toBeGreaterThanOrEqual(44);
+  expect(await pageScrolls(page)).toBe(false);
+
+  await picker.selectOption({ label: 'Jazz' });
+  await expect(picker).toHaveValue('jazz');
+  await expect(picker).toHaveAttribute('data-loaded', 'jazz');
+});
+
 // Publish goal (2): the About page and its credits are reachable on a phone too, where the top bar has no room for
 // the About link and the More sheet holds it.
 test('portrait: About in the More sheet opens the About page', async ({ page }) => {

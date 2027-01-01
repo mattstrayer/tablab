@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vu
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { createKitLights } from '../kit/kitLights';
 import type { AudioOutput, KitlightEngine, SoundState } from './engine';
+import type { KitSoundId } from './kitSounds';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
 import { browserStorage, createPractice } from '../practice/usePractice';
@@ -23,6 +24,8 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const durationMs = ref(0);
   const sound = ref<SoundState>('idle');
   const audioOutput = ref<AudioOutput>('worklet');
+  /** The kit sound the player has loaded, which follows the picked one once its file has arrived. */
+  const loadedKitSound = ref<KitSoundId | null>(null);
   const message = ref<string | null>(null);
   const kitVisible = ref(false);
   const hasDrums = ref(false);
@@ -79,6 +82,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
       },
       onSound: (state) => (sound.value = state),
       onAudioOutput: (output) => (audioOutput.value = output),
+      onKitSound: (id) => (loadedKitSound.value = id),
       onMessage: (value) => (message.value = value),
     }, { practice: practice.settings.value, horizontal: horizontal.value });
     // After the page's own files have loaded: the sound font is about 4 MB, and fetched earlier it shares the
@@ -113,6 +117,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     durationMs,
     sound,
     audioOutput,
+    loadedKitSound,
     message,
     kit,
     kitVisible,

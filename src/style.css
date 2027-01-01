@@ -72,11 +72,33 @@ body {
   color: var(--muted);
 }
 
-.track-picker {
+.track-picker,
+.kit-sound-picker {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--muted);
+}
+
+/* In a narrow top bar the kit sound gives way before the buttons are pushed off the screen. */
+.kit-sound-picker,
+.kit-sound-picker select {
+  min-width: 0;
+}
+
+.kit-sound-picker span {
+  white-space: nowrap;
+}
+
+/* A top bar this narrow, such as a small phone held sideways, has no room for the words; the control keeps them as its name. */
+@media (max-width: 760px) {
+  .topbar .kit-sound-picker span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 select,
@@ -449,9 +471,14 @@ input:disabled {
   display: grid;
 }
 
-.app[data-layout='phone'] .slider-field {
+.app[data-layout='phone'] .slider-field,
+.app[data-layout='phone'] .kit-sound-picker {
   grid-column: 1 / -1;
   justify-content: space-between;
+}
+
+.app[data-layout='phone'] .kit-sound-picker select {
+  width: 60%;
 }
 
 .app[data-layout='phone'] .slider-field input[type='range'] {

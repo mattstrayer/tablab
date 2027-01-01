@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 // Publish goal (2): the About page says files never leave the device, credits alphaTab with a link to its source,
 // credits GeneralUser GS and Bravura with their licence texts, and says the app is not affiliated with TabToolkit
 // or Agile Partners.
+// Kit sound request: each source of the recorded kit sounds and its licence is recorded, here where visitors read it.
 test('the About page credits every part with its source and licence, and links each licence text', async ({ page }) => {
   await page.goto('/#about');
   const about = page.getByTestId('about');
@@ -15,10 +16,18 @@ test('the About page credits every part with its source and licence, and links e
     'https://github.com/CoderLine/alphaTab',
   );
 
+  const kitSounds = about.getByTestId('kit-sound-credits');
+  await expect(kitSounds).toContainText('Big Rusty Drums by Karoryfer Samples');
+  await expect(kitSounds).toContainText('Virtuosity Drums by Versilian Studios and Karoryfer Samples');
+  for (const source of ['github.com/sfzinstruments/karoryfer.big-rusty-drums', 'github.com/sfzinstruments/virtuosity_drums']) {
+    await expect(kitSounds.getByRole('link', { name: source })).toHaveAttribute('href', `https://${source}`);
+  }
+
   const licences = [
     { href: 'licences/alphaTab-MPL-2.0.txt', marker: 'Mozilla Public License' },
     { href: 'licences/GeneralUser-GS-licence.txt', marker: 'GeneralUser GS v2.0.3' },
     { href: 'licences/Bravura-OFL-1.1.txt', marker: 'SIL OPEN FONT LICENSE Version 1.1' },
+    { href: 'licences/CC0-1.0.txt', marker: 'CC0 1.0 Universal' },
   ];
   for (const { href, marker } of licences) {
     await expect(about.locator(`a[href="${href}"]`)).toHaveCount(1);
