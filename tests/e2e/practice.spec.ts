@@ -95,16 +95,18 @@ test.describe('while the sound loads', () => {
     await expect(barText(page)).toHaveText('Bar 1 / 4');
   });
 
-  // UI task: the note that the sound is loading stands over the kit's corner, so it is no row of the bar's.
-  test('the note that the sound is loading stands above the bar, and Play waits', async ({ page }) => {
+  // Kit lights task: a note that the sound was loading stood over the kit's lower corner, on the feet of the
+  // hi-hat and snare stands. Play turns a ring instead, and only a screen reader hears the note.
+  test('while the sound loads Play turns a ring and waits, and no note stands over the kit', async ({ page }) => {
     const status = page.getByTestId('sound-status');
     await expect(status).toHaveText('Loading sound…');
-    await expect(status).toBeVisible();
     const note = (await status.boundingBox())!;
-    const transport = (await page.getByTestId('transport').boundingBox())!;
-    expect(note.width).toBeGreaterThan(80);
-    expect(note.y + note.height).toBeLessThanOrEqual(transport.y);
-    await expect(page.getByTestId('play-button')).toBeDisabled();
+    expect(note.width).toBeLessThanOrEqual(1);
+    expect(note.height).toBeLessThanOrEqual(1);
+    const play = page.getByTestId('play-button');
+    await expect(play).toBeDisabled();
+    await expect(play).toHaveAttribute('aria-busy', 'true');
+    expect(await play.evaluate((button) => getComputedStyle(button, '::after').animationName)).toBe('turn');
   });
 
   test('setting a loop moves the readout, the clock, the drum tab and the notation cursor to its first bar', async ({ page }) => {
@@ -560,6 +562,7 @@ test('the sound note takes no room once the sound is ready', async ({ page }) =>
   const status = page.getByTestId('sound-status');
   await expect(status).toHaveText('Sound ready');
   await expect(status).toHaveAttribute('role', 'status');
+  await expect(page.getByTestId('play-button')).toHaveAttribute('aria-busy', 'false');
   const note = (await status.boundingBox())!;
   expect(note.width).toBeLessThanOrEqual(1);
   expect(note.height).toBeLessThanOrEqual(1);

@@ -580,35 +580,22 @@ input:disabled {
   pointer-events: none;
 }
 
-/* While the sound loads, or when it has failed, a note over the kit's corner says why Play is off. Once the
-   sound is ready the note has nothing to say, so only a screen reader hears it. */
-.sound-status {
-  position: absolute;
-  left: 16px;
-  bottom: calc(100% + 14px);
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 32px);
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--panel);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 4px 12px rgba(0, 0, 0, 0.4);
-  color: var(--muted);
-  font-size: 0.85rem;
-  pointer-events: none;
+/* While the sound loads, Play turns a ring in place of its sign and word, at the same width, so nothing moves
+   when it is ready and nothing is laid over the kit. */
+.play[aria-busy='true'] > * {
+  visibility: hidden;
 }
 
-.sound-status:not([data-state='ready'], [data-state='failed'])::before {
+.play[aria-busy='true']::after {
   content: '';
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--control-border);
-  border-top-color: var(--accent);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid rgba(26, 19, 0, 0.3);
+  border-top-color: var(--on-accent);
   border-radius: 50%;
   animation: turn 900ms linear infinite;
 }
@@ -619,23 +606,33 @@ input:disabled {
   }
 }
 
-.sound-status[data-state='failed'] {
-  border-radius: 8px;
-  background: var(--danger-bg);
-  color: var(--text);
-}
-
-/* Kept inside the first row of controls, so it is not counted as a row of its own. */
-.sound-status[data-state='ready'] {
+/* A screen reader hears the sound's state. Only a sound that could not load is written, on a line of its own at
+   the top of the bar, since Play stays off until the page is reloaded. Otherwise the note is kept inside the
+   first row of controls, so it is not counted as a row of its own. */
+.sound-status {
+  position: absolute;
   top: 14px;
-  bottom: auto;
   width: 1px;
   height: 1px;
-  padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-  box-shadow: none;
+}
+
+.sound-status[data-state='failed'] {
+  position: static;
+  order: -1;
+  flex-basis: 100%;
+  width: auto;
+  height: auto;
+  padding: 5px 12px;
+  overflow: visible;
+  clip-path: none;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--text);
+  font-size: 0.85rem;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -646,7 +643,7 @@ input:disabled {
     transition: none;
   }
 
-  .sound-status::before {
+  .play[aria-busy='true']::after {
     animation: none;
   }
 }
@@ -695,10 +692,6 @@ input:disabled {
   .scrub {
     left: 12px;
     right: 12px;
-  }
-
-  .sound-status {
-    left: 12px;
   }
 
   .stage {
@@ -877,11 +870,6 @@ input:disabled {
 
 .app[data-layout='phone'] .scrub input {
   --groove: 5px;
-}
-
-.app[data-layout='phone'] .sound-status {
-  left: 8px;
-  bottom: calc(100% + 18px);
 }
 
 .app[data-layout='phone'] .transport-main {
