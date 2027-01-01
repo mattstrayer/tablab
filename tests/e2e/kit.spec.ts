@@ -286,3 +286,75 @@ test('keeps the named sounds of the big kit to two rows in a phone-sized window 
   await expect.poll(litNames(page), { timeout: 60_000 }).toContain('other:High wood block');
   expect(await inView()).toBe(true);
 });
+
+// Task goal: the strip gave no sign that more names lay below its two rows until one of them lit.
+test('counts the named sounds out of view below the strip and shows them, a row at a time, at a press', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(otherItems(page)).toHaveCount(8);
+
+  const list = page.locator('.kit-other-list');
+  const more = page.getByTestId('kit-other-more');
+  /** The names wholly in view in the strip. */
+  const shown = () =>
+    list.evaluate((frame) => {
+      const view = frame.getBoundingClientRect();
+      return [...frame.children]
+        .filter((item) => {
+          const box = item.getBoundingClientRect();
+          return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+        })
+        .map((item) => item.textContent!.trim());
+    });
+  const all = (await otherItems(page).allTextContents()).map((name) => name.trim());
+  const placeOf = async () => {
+    const view = await shown();
+    return { view, first: all.indexOf(view[0]), last: all.indexOf(view[view.length - 1]) };
+  };
+
+  // The count is of the names below the last one the strip shows.
+  let place = await placeOf();
+  const start = place.view;
+  expect(place.last).toBeLessThan(all.length - 1);
+  await expect(more).toHaveText(`${all.length - 1 - place.last} more ▾`);
+
+  // Each press brings the next row in, skipping no name, until the last name shows.
+  for (let press = 0; place.last < all.length - 1; press++) {
+    expect(press, 'presses').toBeLessThan(all.length);
+    await more.click();
+    const next = await placeOf();
+    expect(next.last, 'a further name shows').toBeGreaterThan(place.last);
+    expect(next.first, 'no name is skipped').toBeLessThanOrEqual(place.last + 1);
+    place = next;
+  }
+
+  // Then the count is of the names above, and a press goes back to the first row.
+  await expect(more).toHaveText(`${place.first} more ▴`);
+  await more.click();
+  expect(await shown()).toEqual(start);
+});
+
+// Task goal: a window at most 520 px tall hid the strip, so a sound with no piece of the kit showed nowhere on it.
+test('shows the named sounds beside the kit in a window 520 px tall, and no strip for a track without them', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 520 });
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(otherItems(page)).toHaveCount(8);
+  await expect(page.getByTestId('kit-other')).toBeVisible();
+
+  const kit = (await page.locator('svg.kit').boundingBox())!;
+  const strip = (await page.getByTestId('kit-other').boundingBox())!;
+  // Beside the kit, level with it, and inside the window.
+  expect(strip.x).toBeGreaterThanOrEqual(kit.x + kit.width);
+  expect(strip.y).toBeGreaterThanOrEqual(kit.y - 1);
+  expect(strip.y + strip.height).toBeLessThanOrEqual(kit.y + kit.height + 1);
+  expect(strip.x + strip.width).toBeLessThanOrEqual(1024);
+  await expect(otherItems(page).first()).toBeVisible();
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight <= window.innerHeight)).toBe(true);
+
+  // The demo groove plays no such sound, and the kit is left on its own.
+  await page.goto('/');
+  await expect(page.locator('[data-piece]')).toHaveCount(8);
+  await expect(page.getByTestId('kit-other')).toBeHidden();
+});

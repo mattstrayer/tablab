@@ -323,10 +323,6 @@ input:disabled {
   .stage.with-tab {
     gap: 8px;
   }
-
-  .kit-other {
-    display: none;
-  }
 }
 
 /* Where the window has no room for every control, More opens the rest as a sheet over the notation, so the page

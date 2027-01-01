@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import KitCymbal from './KitCymbal.vue';
 import KitDrum from './KitDrum.vue';
 import KitHiHat from './KitHiHat.vue';
@@ -56,6 +56,11 @@ const cowbell = computed(() => {
 
 const otherList = ref<HTMLElement | null>(null);
 
+const otherItems = (list: HTMLElement) => [...list.children] as HTMLElement[];
+// A name is out of view when any of it is; a pixel is allowed for rounding between the two measures.
+const belowView = (list: HTMLElement, item: HTMLElement) => item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight + 1;
+const aboveView = (list: HTMLElement, item: HTMLElement) => item.offsetTop < list.scrollTop - 1;
+
 // The strip shows two rows of names and scrolls for more; a name that lights out of sight is brought into view.
 watch(
   () => props.others.map((other) => other.lit),
@@ -69,6 +74,37 @@ watch(
   },
   { flush: 'post' },
 );
+
+/** How many names are out of view below the strip's rows and above them, for the button that shows them. */
+const hidden = ref({ below: 0, above: 0 });
+
+function countHidden(): void {
+  const list = otherList.value;
+  if (!list) return;
+  const items = otherItems(list);
+  hidden.value = {
+    below: items.filter((item) => belowView(list, item)).length,
+    above: items.filter((item) => aboveView(list, item)).length,
+  };
+}
+
+/** Scrolls the next row of names out of view below into the strip, or back to the first row from the last. */
+function showMore(): void {
+  const list = otherList.value;
+  if (!list) return;
+  const next = otherItems(list).find((item) => belowView(list, item));
+  list.scrollTop = next ? next.offsetTop + next.offsetHeight - list.clientHeight : 0;
+}
+
+// The names in view change with the names, the strip's width and its scroll.
+watch(() => props.others.map((other) => other.name).join('\n'), countHidden, { flush: 'post' });
+let listResize: ResizeObserver | null = null;
+onMounted(() => {
+  countHidden();
+  listResize = new ResizeObserver(countHidden);
+  if (otherList.value) listResize.observe(otherList.value);
+});
+onBeforeUnmount(() => listResize?.disconnect());
 
 // The jingles show along the near side of the tambourine's frame.
 const jingles = computed(() => {
@@ -219,9 +255,20 @@ const jingles = computed(() => {
       </g>
     </svg>
 
-    <div class="kit-other" data-testid="kit-other">
-      <span class="kit-other-title">Other</span>
-      <ul ref="otherList" class="kit-other-list">
+    <div class="kit-other" data-testid="kit-other" :data-empty="others.length === 0">
+      <div class="kit-other-head">
+        <span class="kit-other-title">Other</span>
+        <button
+          v-if="hidden.below + hidden.above > 0"
+          type="button"
+          class="button kit-other-more"
+          data-testid="kit-other-more"
+          @click="showMore"
+        >
+          {{ hidden.below || hidden.above }} more <span aria-hidden="true">{{ hidden.below ? '▾' : '▴' }}</span>
+        </button>
+      </div>
+      <ul ref="otherList" class="kit-other-list" @scroll.passive="countHidden">
         <li
           v-for="other in others"
           :key="other.name"
@@ -583,6 +630,8 @@ const jingles = computed(() => {
 }
 
 .kit-other {
+  --other-row: calc(1.25rem + 8px);
+  --other-gap: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -599,8 +648,6 @@ const jingles = computed(() => {
 }
 
 .kit-other-list {
-  --other-row: calc(1.25rem + 8px);
-  --other-gap: 8px;
   /* The script reads each name's place from the top of the list. */
   position: relative;
   display: flex;
@@ -640,8 +687,54 @@ const jingles = computed(() => {
   }
 }
 
+/* The button that shows the names out of view sits under the strip's title, so it takes no width from the names. */
+.kit-other-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A control's look at the height of a name, on a phone too: its thumb-sized buttons would make the strip taller.
+   24px is the least a pointer target takes under WCAG 2.2 AA. */
+.app .kit-other .button.kit-other-more {
+  height: max(24px, var(--other-row));
+  min-height: 0;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* A window this short has little height for the kit but width to spare beside it, so the names go there. A
+   track with no such sounds leaves the kit alone in the middle. */
+@media (max-height: 520px) {
+  .kit-panel {
+    flex-direction: row;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  /* The kit keeps its size and leaves the names at least a third of the width. */
+  .kit {
+    flex: none;
+    max-width: min(calc(var(--kit-height, 40vh) * var(--kit-aspect)), 66%);
+  }
+
+  .kit-other {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .kit-other[data-empty='true'] {
+    display: none;
+  }
+}
+
 /* On a phone held upright every row of names takes height from the notation, so the names are set smaller. */
-.app[data-layout='phone'] .kit-other-list {
+.app[data-layout='phone'] .kit-other {
   --other-row: calc(1rem + 4px);
   --other-gap: 5px;
 }
