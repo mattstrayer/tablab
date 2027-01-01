@@ -1,5 +1,5 @@
 import { model } from '@coderline/alphatab';
-import { lightOfNote, lightsOfTrack, type DrumNote } from '../kit/drumHits';
+import { lightOfNote, lightsOfTrack, playsOneRide, type DrumNote } from '../kit/drumHits';
 import { planKit } from '../kit/kitPlan';
 import type { PieceId } from '../kit/mapping';
 
@@ -24,9 +24,9 @@ export interface TabLine {
 /**
  * The marks drum tabs use: x a cymbal or closed hi-hat (also a cross-stick on the snare line),
  * o a drum or an open hi-hat, ø a half-open hi-hat, capitals an accent, g a ghost note, f a flam,
- * b a ride's bell, # a choked cymbal and @ a rim shot.
+ * d a drag, r a roll, z a buzz roll, b a ride's bell, # a choked cymbal and @ a rim shot.
  */
-export type TabMark = 'x' | 'X' | 'o' | 'O' | 'ø' | 'g' | 'f' | 'b' | 'B' | '#' | '@';
+export type TabMark = 'x' | 'X' | 'o' | 'O' | 'ø' | 'g' | 'f' | 'd' | 'r' | 'z' | 'b' | 'B' | '#' | '@';
 
 export interface TabHit {
   /** Index into `DrumTab.lines`. */
@@ -107,7 +107,13 @@ export interface TrackForTab {
     isPercussion: boolean;
     bars: ReadonlyArray<{
       voices: ReadonlyArray<{
-        beats: ReadonlyArray<{ playbackStart: number; graceType: model.GraceType; notes: ReadonlyArray<NoteLike> }>;
+        beats: ReadonlyArray<{
+          playbackStart: number;
+          graceType: model.GraceType;
+          /** The roll written on the beat's stem, which alphaTab calls tremolo picking. */
+          tremoloPicking?: { style: model.TremoloPickingStyle };
+          notes: ReadonlyArray<NoteLike>;
+        }>;
       }>;
     }>;
   }>;
@@ -132,8 +138,8 @@ interface Stroke {
 const DRUM_MARKS: ReadonlySet<TabMark> = new Set(['o', 'O', 'g']);
 
 /** Where a note goes in the tab and the mark it gets, from the same light the kit shows when it is heard. */
-function strokeOf(note: NoteLike, fileNames: ReadonlyMap<number, string>): Stroke {
-  const light = lightOfNote(note, fileNames);
+function strokeOf(note: NoteLike, fileNames: ReadonlyMap<number, string>, oneRide: boolean): Stroke {
+  const light = lightOfNote(note, fileNames, oneRide);
   const accent = note.accentuated === model.AccentuationType.Normal || note.accentuated === model.AccentuationType.Heavy;
   if (light.kind === 'other') return { lineId: `other:${light.name}`, mark: accent ? 'X' : 'x', otherName: light.name };
   const { piece, state } = light;
@@ -161,32 +167,36 @@ export function drumTabOf(
   fileNames: ReadonlyMap<number, string> = new Map(),
 ): DrumTab {
   const staves = track.staves.filter((staff) => staff.isPercussion);
+  const oneRide = playsOneRide(track);
   const otherNames = new Map<string, string>();
   const used = new Set<string>();
   const strokesByBar = masterBars.map((masterBar) => {
     const strokes = new Map<number, Stroke[]>();
     for (const staff of staves) {
       for (const voice of staff.bars[masterBar.index]?.voices ?? []) {
-        // A grace note is drawn as a flam on the hit it leads into, not as a column of its own.
-        const graceLines = new Set<string>();
+        // Grace notes are drawn on the hit they lead into, one as a flam and more as a drag, not as
+        // columns of their own.
+        const graceNotes = new Map<string, number>();
         for (const beat of voice.beats) {
           const isGrace = beat.graceType !== model.GraceType.None;
           for (const note of beat.notes) {
-            // A tied drum note does not sound again.
-            if (note.isTieDestination) continue;
-            const stroke = strokeOf(note, fileNames);
+            // A tied drum note does not sound again, and a note with no velocity is never played.
+            if (note.isTieDestination || note.playbackVelocity === 0) continue;
+            const stroke = strokeOf(note, fileNames, oneRide);
             if (isGrace) {
-              graceLines.add(stroke.lineId);
+              graceNotes.set(stroke.lineId, (graceNotes.get(stroke.lineId) ?? 0) + 1);
               continue;
             }
-            if (graceLines.has(stroke.lineId) && DRUM_MARKS.has(stroke.mark)) stroke.mark = 'f';
+            const leading = graceNotes.get(stroke.lineId) ?? 0;
+            if (beat.tremoloPicking) stroke.mark = beat.tremoloPicking.style === model.TremoloPickingStyle.BuzzRoll ? 'z' : 'r';
+            else if (leading > 0 && DRUM_MARKS.has(stroke.mark)) stroke.mark = leading > 1 ? 'd' : 'f';
             used.add(stroke.lineId);
             if (stroke.otherName) otherNames.set(stroke.lineId, stroke.otherName);
             const atTick = strokes.get(beat.playbackStart) ?? [];
             if (!atTick.some((other) => other.lineId === stroke.lineId)) atTick.push(stroke);
             strokes.set(beat.playbackStart, atTick);
           }
-          if (!isGrace) graceLines.clear();
+          if (!isGrace) graceNotes.clear();
         }
       }
     }

@@ -8,7 +8,7 @@ import {
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
-import { drumHits, lightOfHit, lightsOfTrack, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
+import { drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import { planKit, type KitPlan } from '../kit/kitPlan';
 import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
@@ -252,7 +252,7 @@ export class KitlightEngine {
       const hits = drumHits(e.events, this._drumNotesByTrack.get(this._selectedTrack));
       if (hits.length === 0) return;
       const traced = this._tracedLights.get(this._selectedTrack);
-      this._events.onDrumHits(hits.map((hit) => lightOfHit(hit, traced, this._fileNames)));
+      this._events.onDrumHits(hits.flatMap((hit) => lightsOfHit(hit, traced, this._fileNames)));
     });
     api.scoreLoaded.on((score) => this._onScoreLoaded(score));
     api.midiLoaded.on(() => this._onRebuiltTimeline());

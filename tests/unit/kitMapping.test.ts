@@ -75,9 +75,10 @@ describe('percussion the kit has no piece for', () => {
   });
 });
 
-// Asked for: full coverage of what a drum tab or notation file can name. alphaTab reads every drum
-// note of a Guitar Pro or alphaTex file as one of the 95 articulations of its default kit, which
-// Percussion.gp lists in full on each of its tracks (task goal (7): the mapping is tested over it).
+// Asked for: full coverage of what a drum tab or notation file can name. alphaTab reads the drum
+// notes of Guitar Pro 3 to 6 files, of alphaTex and of Guitar Pro 7 and 8 files that keep the usual
+// element names as the 95 articulations of its default kit, which Percussion.gp lists in full on
+// each of its tracks.
 describe("the articulations of alphaTab's Percussion.gp sample", () => {
   // Each light with the articulations that show it, as "element / name". The key alone would light
   // many of them wrong: a rim shot and the metronome bell play the snare's 38, a choke its cymbal's
@@ -206,15 +207,37 @@ describe('the MusicXML sample drum-groove.musicxml', () => {
   });
 });
 
-// Asked for: full coverage of what a notation file can name. A MusicXML instrument is not one of the
-// default kit's articulations: alphaTab gives it no element and numbers it by the key it plays, so
-// the kit lights it by that key.
-describe('an articulation the default kit does not name', () => {
-  it('is lit by the key it plays', () => {
-    const [bassDrum, closedHiHat, snare] = loadFixture('drum-groove.musicxml').tracks[0].percussionArticulations;
+// Asked for: full coverage of what a notation file can name. A Guitar Pro file can call the elements
+// of its kit by other names than alphaTab's default kit does; its articulations are then none of the
+// 95 above, and each lights by the key it plays and the stroke its notation marks.
+describe('the articulations of the Kitlight own names kit sample', () => {
+  const track = loadFixture('own-names-kit.gp').tracks[0];
+  const lightOf = (name: string): KitLight => lightOfArticulation(track.percussionArticulations.find((articulation) => articulation.name === name)!);
 
-    expect(lightOfArticulation(bassDrum)).toEqual(onKit('kick2', 'hit'));
-    expect(lightOfArticulation(closedHiHat)).toEqual(onKit('hihat', 'closed'));
-    expect(lightOfArticulation(snare)).toEqual(onKit('snare', 'hit'));
+  it('go by the names the file gives its snare, hi-hat, ride and crash', () => {
+    expect([...new Set(track.percussionArticulations.map((articulation) => articulation.elementType))].sort()).toEqual([
+      'Acoustic Kick Drum',
+      'Crash 18',
+      'Hi-Hat 14',
+      'Ride 22',
+      'Snare 14',
+    ]);
+  });
+
+  it.each([
+    ['Snare (hit)', onKit('snare', 'hit')],
+    ['Snare (side stick)', onKit('snare', 'crossStick')],
+    ['Snare (rim shot)', onKit('snare', 'rimShot')],
+    ['Hi-Hat (closed)', onKit('hihat', 'closed')],
+    ['Hi-Hat (half)', onKit('hihat', 'half')],
+    ['Hi-Hat (open)', onKit('hihat', 'open')],
+    ['Ride (middle)', onKit('ride', 'bow')],
+    ['Ride (bell)', onKit('ride', 'bell')],
+    ['Ride (edge)', onKit('ride', 'edge')],
+    ['Ride (choke)', onKit('ride', 'choke')],
+    ['Crash high (hit)', onKit('crash1', 'hit')],
+    ['Crash high (choke)', onKit('crash1', 'choke')],
+  ])('%s lights %o', (name, expected) => {
+    expect(lightOf(name)).toEqual(expected);
   });
 });

@@ -258,3 +258,44 @@ describe('the drum tab of the Kitlight big kit sample', () => {
     ]);
   });
 });
+
+// Review finding: alphaTab reads the ride bell of a Guitar Pro 6 file as Ride Cymbal 2's bell, and the
+// tab gave a file with one ride two ride lines.
+describe('the drum tab of the Kitlight Guitar Pro 6 ride sample', () => {
+  const tab = tabOf(loadFixture('ride-groove-gp6.gpx'));
+
+  it('writes the ride on one line, its bell b', () => {
+    // Written in the sample: bar 1 the bell on the beats, bar 2 the bell between them and the edge on beat 4.
+    expect(typed(tab, 0, 480)).toEqual(['RD bxbxbxbx', 'SD --o---o-', 'BD o---oo--']);
+    expect(typed(tab, 1, 480)).toEqual(['RD xbxbxbxb', 'SD --o---o-', 'BD o---o---']);
+  });
+});
+
+// Asked for: full coverage of tab notation. A drag and a roll are written d and r as drum tabs write them.
+describe('the drum tab of the Kitlight rudiments sample', () => {
+  const tab = tabOf(loadFixture('rudiments.gp'));
+
+  it('writes a plain hit o, a flam f, a drag d and a roll r', () => {
+    // Written in the sample, in quarter notes: a snare hit, one with one grace note before it, one with two, and a roll.
+    expect(typed(tab, 0, 960)).toEqual(['CC ----', 'SD ofdr']);
+  });
+
+  it('writes a roll on a cymbal r too', () => {
+    // Bar 2: a crash rolled for a half note, then a half rest.
+    expect(typed(tab, 1, 1920)).toEqual(['CC r-', 'SD --']);
+  });
+});
+
+// Asked for: full coverage of tab notation, and a review finding: cue notes, which are read but not
+// played, had tab lines and marks of their own.
+describe('the drum tab of the Kitlight MusicXML chart sample', () => {
+  const tab = tabOf(loadFixture('drum-chart.musicxml'));
+
+  it('writes the buzz roll that ends bar 1 z', () => {
+    expect(typed(tab, 0, 960)).toEqual(['HH xxx-', 'SD -o-z', 'BD o-o-']);
+  });
+
+  it('has no line and no mark for the cowbell cue notes of bar 2', () => {
+    expect(typed(tab, 1, 960)).toEqual(['HH ----', 'SD ----', 'BD ----']);
+  });
+});
