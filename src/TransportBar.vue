@@ -12,6 +12,7 @@ const props = defineProps<{
   player: PlayerState;
   /** Whether the More sheet holds the controls past the first row, and the kit sound the top bar has no room for. */
   folded: boolean;
+  compact: boolean;
   /** Whether the drum tab is shown in place of the notation. */
   tabShown: boolean;
   showTabControl: boolean;
@@ -130,66 +131,69 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
         <span class="bar-readout" data-testid="bar">Bar {{ practice.currentBar.value }} / {{ practice.barCount.value }}</span>
       </span>
 
-      <div class="group speed" role="group" aria-label="Playback speed">
-        <span class="group-label" aria-hidden="true">Speed</span>
-        <button
-          type="button"
-          class="button step slower"
-          data-testid="slower"
-          aria-label="Slower"
-          aria-keyshortcuts="-"
-          title="Slower (−)"
-          :disabled="settings.speedPercent <= SPEED_MIN_PERCENT"
-          @click="practice.stepSpeed(-1)"
-        >−</button>
-        <input
-          class="speed-slider"
-          type="range"
-          data-testid="speed-slider"
-          aria-label="Speed"
-          :min="SPEED_MIN_PERCENT"
-          :max="SPEED_MAX_PERCENT"
-          :step="SPEED_STEP_PERCENT"
-          :value="settings.speedPercent"
-          :aria-valuetext="`${settings.speedPercent} percent`"
-          :style="{ '--at': fractionOf(settings.speedPercent, SPEED_MIN_PERCENT, SPEED_MAX_PERCENT) }"
-          @input="practice.setSpeed(numberValue($event))"
-        />
-        <button
-          type="button"
-          class="button step faster"
-          data-testid="faster"
-          aria-label="Faster"
-          aria-keyshortcuts="Plus"
-          title="Faster (+)"
-          :disabled="settings.speedPercent >= SPEED_MAX_PERCENT"
-          @click="practice.stepSpeed(1)"
-        >+</button>
-        <output class="speed-value" data-testid="speed-value">{{ settings.speedPercent }}%</output>
-      </div>
+      <Teleport defer to="#compact-controls" :disabled="!compact">
+        <div class="group speed" role="group" aria-label="Playback speed">
+          <span class="group-label" aria-hidden="true">Speed</span>
+          <button
+            type="button"
+            class="button step slower"
+            data-testid="slower"
+            aria-label="Slower"
+            aria-keyshortcuts="-"
+            title="Slower (−)"
+            :disabled="settings.speedPercent <= SPEED_MIN_PERCENT"
+            @click="practice.stepSpeed(-1)"
+          >−</button>
+          <input
+            class="speed-slider"
+            type="range"
+            data-testid="speed-slider"
+            aria-label="Speed"
+            :min="SPEED_MIN_PERCENT"
+            :max="SPEED_MAX_PERCENT"
+            :step="SPEED_STEP_PERCENT"
+            :value="settings.speedPercent"
+            :aria-valuetext="`${settings.speedPercent} percent`"
+            :style="{ '--at': fractionOf(settings.speedPercent, SPEED_MIN_PERCENT, SPEED_MAX_PERCENT) }"
+            @input="practice.setSpeed(numberValue($event))"
+          />
+          <button
+            type="button"
+            class="button step faster"
+            data-testid="faster"
+            aria-label="Faster"
+            aria-keyshortcuts="Plus"
+            title="Faster (+)"
+            :disabled="settings.speedPercent >= SPEED_MAX_PERCENT"
+            @click="practice.stepSpeed(1)"
+          >+</button>
+          <output class="speed-value" data-testid="speed-value">{{ settings.speedPercent }}%</output>
+        </div>
 
-      <!-- Loop and the bars it repeats stay side by side; folded, the sheet holds the bars. -->
-      <div class="group looping">
+        <!-- Loop and the bars it repeats stay side by side; folded, the sheet holds the bars. -->
+        <div class="group looping">
+          <button
+            type="button"
+            class="button toggle loop"
+            data-testid="loop"
+            aria-keyshortcuts="L"
+            title="Loop (L)"
+            :aria-pressed="practice.loopOn.value"
+            @click="practice.toggleLoop()"
+          >Loop</button>
+          <LoopBars v-if="!folded" :practice="practice" />
+        </div>
+
         <button
           type="button"
-          class="button toggle loop"
-          data-testid="loop"
-          aria-keyshortcuts="L"
-          title="Loop (L)"
-          :aria-pressed="practice.loopOn.value"
-          @click="practice.toggleLoop()"
-        >Loop</button>
-        <LoopBars v-if="!folded" :practice="practice" />
-      </div>
+          class="button toggle click"
+          data-testid="metronome"
+          aria-label="Metronome click"
+          :aria-pressed="settings.metronome"
+          @click="practice.toggleMetronome()"
+        >Click</button>
 
-      <button
-        type="button"
-        class="button toggle click"
-        data-testid="metronome"
-        aria-label="Metronome click"
-        :aria-pressed="settings.metronome"
-        @click="practice.toggleMetronome()"
-      >Click</button>
+      </Teleport>
 
       <button
         v-if="showTabControl"
@@ -213,6 +217,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
     </div>
 
     <div id="more-controls" class="transport-more" :class="{ open: moreOpen }" data-testid="more-controls">
+      <div id="compact-controls" class="compact-controls"></div>
       <LoopBars v-if="folded" :practice="practice" />
 
       <button

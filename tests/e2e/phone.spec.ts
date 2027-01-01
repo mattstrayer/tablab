@@ -428,7 +428,7 @@ for (const size of [{ width: 852, height: 330 }, { width: 932, height: 370 }, { 
   }
 }
 
-test('portrait 393x659: a small tab fits below notation, a large tab switches', async ({ page }) => {
+test('portrait 393x659: a small tab fits below the kit, a large tab switches', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 659 });
   await openPhone(page);
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
@@ -437,13 +437,57 @@ test('portrait 393x659: a small tab fits below notation, a large tab switches', 
   await expect(page.getByTestId('show-tab')).toBeHidden();
   await expect.poll(notationFitsItsBoxVertically(page)).toBe(true);
   const score = await boxOf(page.getByTestId('score'));
+  const kit = await boxOf(page.getByTestId('kit'));
   const tab = await boxOf(page.getByTestId('drum-tab'));
-  expect(tab.y).toBeGreaterThanOrEqual(score.y + score.height);
-  expect(await page.getByTestId('drum-tab').locator('.drum-tab-scroll').evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
+  expect(kit.y).toBeGreaterThanOrEqual(score.y + score.height);
+  expect(tab.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+  await expect.poll(() => page.getByTestId('drum-tab').locator('.drum-tab-scroll').evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
   await expect(page.getByTestId('file-name')).toHaveText('big-kit.gp');
   await expect(page.getByTestId('show-tab')).toBeVisible();
   await page.getByTestId('show-tab').tap();
   await expect(page.getByTestId('drum-tab')).toBeVisible();
   expect(await pageScrolls(page)).toBe(false);
+});
+
+test('portrait 390x844: a small drum tab sits below the kit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  await expect(page.getByTestId('drum-tab')).toBeVisible();
+  await expect(page.getByTestId('show-tab')).toBeHidden();
+  const kit = await boxOf(page.getByTestId('kit'));
+  const tab = await boxOf(page.getByTestId('drum-tab'));
+  const transport = await boxOf(page.getByTestId('transport'));
+  expect(tab.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+  expect(tab.y + tab.height).toBeLessThanOrEqual(transport.y);
+  expect(await pageScrolls(page)).toBe(false);
+});
+
+test('short narrow window: the row and its More sheet keep every control reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  for (const id of ['play-button', 'show-tab', 'more']) {
+    const box = await boxOf(page.getByTestId(id));
+    expect(box.x + box.width, id).toBeLessThanOrEqual(390);
+  }
+  await page.getByTestId('more').tap();
+  for (const id of ['slower', 'faster', 'loop', 'metronome', 'count-in']) await expect(page.getByTestId(id)).toBeVisible();
+  await page.getByTestId('loop').tap();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  expect(await pageScrolls(page)).toBe(false);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(page.getByTestId('slower')).toBeVisible();
+  await expect(page.getByTestId('loop')).toHaveCount(1);
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 390, height: 320 });
+  await expect(page.locator('.app')).toHaveAttribute('data-compact', 'true');
+  const topbar = await boxOf(page.locator('.topbar'));
+  const sheet = await boxOf(page.getByTestId('more-controls'));
+  expect(sheet.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
+  await page.getByTestId('band-volume').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('band-volume')).toBeInViewport();
 });

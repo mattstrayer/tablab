@@ -27,3 +27,4 @@ function useMatch(queryText: string): Ref<boolean> {
 export const usePhoneLayout = (): Ref<boolean> => useMatch(PHONE_QUERY);
 export const useShortWindow = (): Ref<boolean> => useMatch(SHORT_QUERY);
 export const useFoldWindow = (): Ref<boolean> => useMatch(FOLD_QUERY);
+export const useCompactShortWindow = (): Ref<boolean> => useMatch('(max-height: 520px) and (max-width: 560px)');

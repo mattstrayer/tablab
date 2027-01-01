@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
-import { useFoldWindow, usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
+import { useCompactShortWindow, useFoldWindow, usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
 import About from './About.vue';
 import DrumKit from './kit/DrumKit.vue';
@@ -36,6 +36,7 @@ const phoneShowsTab = ref(false);
 const short = useShortWindow();
 // Where the window has no room for every control, the More sheet holds those past the transport's first row.
 const foldWindow = useFoldWindow();
+const compactShort = useCompactShortWindow();
 const folded = computed(() => phone.value || foldWindow.value);
 const player = usePlayer(host, viewport, computed(() => phone.value || short.value));
 const practice = player.practice;
@@ -52,9 +53,11 @@ function measurePhoneStage(): void {
   availableHeight.value = root.clientHeight - (top?.offsetHeight ?? 0) - (transport?.offsetHeight ?? 0) - (message?.offsetHeight ?? 0);
   notationHeight.value = host.value?.offsetHeight ?? 0;
 }
-// The tab needs its compact header and padding (38px) plus a legible 12px per line.
-const tabHeight = computed(() => 38 + 12 * (player.drumTab.value?.lines.length ?? 0));
-// Stage padding and the gap take 24px; leave at least 140px for the kit panel.
+// The tab needs its compact header and padding (38px) plus at least 12px per line.
+const tabLines = computed(() => player.drumTab.value?.lines.length ?? 0);
+const minimumTabHeight = computed(() => 38 + 12 * tabLines.value);
+const tabHeight = computed(() => Math.min(38 + 20 * tabLines.value, Math.max(minimumTabHeight.value, availableHeight.value - notationHeight.value - 164)));
+// Stage padding and the tab margin take 24px; leave at least 140px for the kit panel.
 const stageHeight = computed(() => notationHeight.value + tabHeight.value + 24);
 const stackTab = computed(() => phone.value && !!player.drumTab.value && notationHeight.value > 0 && availableHeight.value >= stageHeight.value + 140);
 const switchTab = computed(() => !!player.drumTab.value && (short.value || (phone.value && !stackTab.value)));
@@ -115,11 +118,12 @@ function onTrackChange(event: Event): void {
     ref="app"
     class="app"
     :data-short="short"
+    :data-compact="compactShort"
     :data-kit="player.kitVisible.value"
     :data-stack-tab="stackTab"
     :data-layout="phone ? 'phone' : 'desktop'"
     :data-controls="folded ? 'sheet' : 'bar'"
-    :style="{ '--tab-kit-lines': tabKitLines, '--phone-notation-height': `${notationHeight}px`, '--phone-kit-height': `${Math.max(0, availableHeight - stageHeight - 24)}px` }"
+    :style="{ '--tab-kit-lines': tabKitLines, '--phone-tab-height': `${tabHeight}px`, '--phone-kit-height': `${Math.max(0, availableHeight - stageHeight - 24)}px` }"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
@@ -195,7 +199,7 @@ function onTrackChange(event: Event): void {
         <div ref="host" class="score-host"></div>
       </div>
       <DrumTab
-        v-if="player.drumTab.value && (!switchTab || phoneShowsTab)"
+        v-if="player.drumTab.value && !stackTab && (!switchTab || phoneShowsTab)"
         :tab="player.drumTab.value"
         :cursor="player.tabCursor.value"
         :playing="player.playing.value"
@@ -215,7 +219,16 @@ function onTrackChange(event: Event): void {
       :plan="player.kitPlan.value"
     />
 
-    <TransportBar :player="player" :folded="folded" :tab-shown="tabOnTop" :show-tab-control="switchTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
+    <DrumTab
+      v-if="stackTab && player.drumTab.value"
+      class="stacked-tab"
+      :tab="player.drumTab.value"
+      :cursor="player.tabCursor.value"
+      :playing="player.playing.value"
+      @move-to-bar="player.moveToBar"
+    />
+
+    <TransportBar :player="player" :folded="folded" :compact="compactShort" :tab-shown="tabOnTop" :show-tab-control="switchTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
 
     <About v-if="aboutOpen" />
   </div>
