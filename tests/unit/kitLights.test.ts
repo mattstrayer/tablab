@@ -62,16 +62,32 @@ describe('the lights of the kit', () => {
   it('adds a named entry for a note the kit has no piece for, and keeps it after the glow ends', () => {
     const kit = createKitLights();
 
-    kit.hit(lightsOf([56]));
-    expect(kit.others.value).toEqual([{ key: 56, name: 'Cowbell', lit: true }]);
+    kit.hit(lightsOf([58]));
+    expect(kit.others.value).toEqual([{ name: 'Vibraslap', lit: true }]);
 
     vi.advanceTimersByTime(LIT_HOLD_MS);
-    expect(kit.others.value).toEqual([{ key: 56, name: 'Cowbell', lit: false }]);
+    expect(kit.others.value).toEqual([{ name: 'Vibraslap', lit: false }]);
 
-    kit.hit(lightsOf([56, 69]));
+    kit.hit(lightsOf([58, 69]));
     expect(kit.others.value.map((other) => [other.name, other.lit])).toEqual([
-      ['Cowbell', true],
+      ['Vibraslap', true],
       ['Cabasa', true],
+    ]);
+    kit.dispose();
+  });
+
+  // Asked for: full coverage of what a tab can name. A track of hand percussion plays more sounds
+  // than the six the strip once kept, and each keeps its entry.
+  it('keeps an entry for every sound the track plays, however many', () => {
+    const kit = createKitLights();
+    // General MIDI's bongos, congas, timbales and agogos.
+    const keys = [60, 61, 62, 63, 64, 65, 66, 67, 68];
+
+    for (const key of keys) kit.hit(lightsOf([key]));
+
+    expect(kit.others.value.map((other) => other.name)).toEqual([
+      ...['High bongo', 'Low bongo', 'Mute high conga', 'Open high conga', 'Low conga'],
+      ...['High timbale', 'Low timbale', 'High agogo', 'Low agogo'],
     ]);
     kit.dispose();
   });
@@ -79,7 +95,7 @@ describe('the lights of the kit', () => {
   // Task goal (6): when the selected track changes, the lights of the old track are gone.
   it('turns every light off and clears the strip when the kit is pointed at another track', () => {
     const kit = createKitLights();
-    kit.hit(lightsOf([35, 56]));
+    kit.hit(lightsOf([35, 58]));
 
     kit.reset();
 
@@ -87,6 +103,25 @@ describe('the lights of the kit', () => {
     expect(kit.others.value).toEqual([]);
     vi.advanceTimersByTime(LIT_HOLD_MS * 2);
     expect(kit.pieces.kick.lit).toBe(false);
+    kit.dispose();
+  });
+
+  // Asked for: every sound a tab names shows on the kit. The sounds of the followed track with no
+  // piece are listed before they are heard, and a hit lights the listed entry instead of adding one.
+  it('lists the sounds of the track it is pointed at, unlit, and lights each in its place', () => {
+    const kit = createKitLights();
+
+    kit.reset(['Cabasa', 'Vibraslap']);
+    expect(kit.others.value).toEqual([
+      { name: 'Cabasa', lit: false },
+      { name: 'Vibraslap', lit: false },
+    ]);
+
+    kit.hit(lightsOf([58]));
+    expect(kit.others.value).toEqual([
+      { name: 'Cabasa', lit: false },
+      { name: 'Vibraslap', lit: true },
+    ]);
     kit.dispose();
   });
 });

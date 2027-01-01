@@ -1,5 +1,6 @@
 import { midi, model, type Settings } from '@coderline/alphatab';
-import { lightForNoteKey, type KitLight, type PieceState } from './mapping';
+import { articulationNames } from '../player/tracks';
+import { lightForArticulation, lightForNoteKey, sameLight, type KitLight, type PieceState } from './mapping';
 
 /** General MIDI reserves channel 10 (index 9) for percussion; alphaTab plays every drum track on it. */
 export const PERCUSSION_CHANNEL = 9;
@@ -47,26 +48,55 @@ export function drumHits(events: ReadonlyArray<midi.MidiEvent>, trackNotes: Trac
   return hits;
 }
 
+/** What of an articulation says how it lights: its name in the kit, its key and its notation. */
+export type ArticulationLike = Pick<
+  model.InstrumentArticulation,
+  'elementType' | 'id' | 'outputMidiNumber' | 'techniqueSymbol' | 'noteHeadDefault'
+>;
+
 /**
- * The light of an articulation that its output MIDI number does not give, or null when that number
- * gives it. alphaTab's default kit plays some ride strokes on the key of another: Ride (edge) on
- * key 51, the bow's, and all four Ride Cymbal 2 articulations on key 59, which the kit lights as the
- * edge. Their notation tells the stroke apart. It lives here rather than in `mapping.ts` because it
- * reads alphaTab values, and the kit loads `mapping.ts` before alphaTab.
+ * The light of an articulation: the one the default drum kit names it for, and for any other
+ * articulation the light of the key it plays, with a ride's stroke read from its notation. It lives
+ * here rather than in `mapping.ts` because it reads alphaTab values, and the kit loads `mapping.ts`
+ * before alphaTab.
  */
-export function articulationLight(
-  articulation: Pick<model.InstrumentArticulation, 'outputMidiNumber' | 'techniqueSymbol' | 'noteHeadDefault'>,
-): KitLight | null {
-  const onKey = lightForNoteKey(articulation.outputMidiNumber);
-  if (onKey.kind !== 'piece' || onKey.piece !== 'ride') return null;
+export function lightOfArticulation(articulation: ArticulationLike, fileNames: ReadonlyMap<number, string> = new Map()): KitLight {
+  const named = lightForArticulation(articulation);
+  if (named) return named;
+  const onKey = lightForNoteKey(articulation.outputMidiNumber, fileNames);
+  if (onKey.kind !== 'piece' || (onKey.piece !== 'ride' && onKey.piece !== 'ride2')) return onKey;
   const stroke = rideStroke(articulation);
-  return stroke && stroke !== onKey.state ? { kind: 'piece', piece: 'ride', state: stroke } : null;
+  return stroke ? { ...onKey, state: stroke } : onKey;
 }
 
 /**
- * The ride stroke drum notation marks: the cymbal-edge symbol the edge, a diamond notehead the bell
- * and a cross notehead the bow. Null for a notehead that marks none, such as the plain one alphaTab
- * gives a MusicXML instrument or the bell tree on the bell's key, which then keeps its key's light.
+ * The light of an articulation that the key it plays does not give, or null when that key gives
+ * it. A heard note-on carries only its key, and many strokes share one: a rim shot plays the snare's
+ * key, a choke its cymbal's, Ride (edge) the bow's, and the bell tree the ride bell's.
+ */
+export function articulationLight(articulation: ArticulationLike, fileNames: ReadonlyMap<number, string> = new Map()): KitLight | null {
+  const light = lightOfArticulation(articulation, fileNames);
+  return sameLight(light, lightForNoteKey(articulation.outputMidiNumber, fileNames)) ? null : light;
+}
+
+/** A drum note, as much of alphaTab's `Note` as says how it lights. */
+export interface DrumNote {
+  /** The MIDI key alphaTab plays for the note; for a drum note, its articulation's output MIDI number. */
+  realValue: number;
+  getPercussionArticulation(): ArticulationLike | null;
+}
+
+/** The light of a note of the score, which the kit shows when the note is heard and the drum tab writes. */
+export function lightOfNote(note: DrumNote, fileNames: ReadonlyMap<number, string> = new Map()): KitLight {
+  const articulation = note.getPercussionArticulation();
+  return articulation ? lightOfArticulation(articulation, fileNames) : lightForNoteKey(note.realValue, fileNames);
+}
+
+/**
+ * The ride stroke drum notation marks on an articulation the default kit does not name: the
+ * cymbal-edge symbol the edge, a diamond notehead the bell and a cross notehead the bow. Null for a
+ * notehead that marks none, such as the plain one alphaTab gives a MusicXML instrument, which then
+ * keeps its key's light.
  */
 function rideStroke(articulation: Pick<model.InstrumentArticulation, 'techniqueSymbol' | 'noteHeadDefault'>): PieceState | null {
   if (articulation.techniqueSymbol === model.MusicFontSymbol.PictEdgeOfCymbal) return 'edge';
@@ -88,19 +118,21 @@ interface Misread {
 
 /**
  * For each drum track, the light of every hit whose note key would light it wrong. A heard note-on
- * carries its key but not the articulation that played it, and alphaTab's default kit plays
- * Ride (edge) and Ride (middle) both on key 51, and every Ride Cymbal 2 stroke on key 59. To tell
- * them apart the MIDI file is generated once more, as the player's own is, with each such
- * articulation playing a key of its own (1, 2, ...) and every other articulation of its track key 0.
- * Where a note sounds does not depend on its key, so each note-on of that file has the tick of the
- * same note in the file the player plays, repeats and simile bars included.
+ * carries its key but not the articulation that played it, and the default kit plays many strokes on
+ * a shared key: a snare hit and a rim shot on 38, a cymbal and its choke, Ride (edge) and
+ * Ride (middle) on 51, every Ride Cymbal 2 stroke on 59. To tell them apart the MIDI file is
+ * generated once more, as the player's own is, with each such articulation playing a key of its own
+ * (1, 2, ...) and every other articulation of its track key 0. Where a note sounds does not depend
+ * on its key, so each note-on of that file has the tick of the same note in the file the player
+ * plays, repeats and simile bars included.
  */
 export function tracedLightsByTrack(score: model.Score, settings: Settings): Map<number, TracedLights> {
   const traced = new Map<number, Misread[]>();
   for (const track of score.tracks) {
     const played = playedArticulations(track);
+    const fileNames = articulationNames(track);
     const misread = track.percussionArticulations.flatMap((articulation) => {
-      const light = played.has(articulation) ? articulationLight(articulation) : null;
+      const light = played.has(articulation) ? articulationLight(articulation, fileNames) : null;
       return light ? [{ articulation, light }] : [];
     });
     if (misread.length > 0) traced.set(track.index, misread);
@@ -129,19 +161,41 @@ export function lightOfHit(
   return traced?.get(hitId(hit.tick, hit.noteKey)) ?? lightForNoteKey(hit.noteKey, fileNames);
 }
 
-function playedArticulations(track: model.Track): Set<model.InstrumentArticulation> {
-  const played = new Set<model.InstrumentArticulation>();
+/** As much of a track as holds its notes. */
+export interface TrackNotesSource<Note> {
+  staves: ReadonlyArray<{
+    isPercussion: boolean;
+    bars: ReadonlyArray<{ voices: ReadonlyArray<{ beats: ReadonlyArray<{ notes: ReadonlyArray<Note> }> }> }>;
+  }>;
+}
+
+function* notesOf<Note>(track: TrackNotesSource<Note>): Generator<Note> {
   for (const staff of track.staves) {
+    // A track can hold a pitched staff beside its drum staff; its notes name no drum.
+    if (!staff.isPercussion) continue;
     for (const bar of staff.bars) {
       for (const voice of bar.voices) {
-        for (const beat of voice.beats) {
-          for (const note of beat.notes) {
-            const articulation = note.getPercussionArticulation();
-            if (articulation) played.add(articulation);
-          }
-        }
+        for (const beat of voice.beats) yield* beat.notes;
       }
     }
+  }
+}
+
+/** Each different light the notes of a track give, in the order the track first plays them. */
+export function lightsOfTrack(track: TrackNotesSource<DrumNote>, fileNames: ReadonlyMap<number, string> = new Map()): KitLight[] {
+  const lights: KitLight[] = [];
+  for (const note of notesOf(track)) {
+    const light = lightOfNote(note, fileNames);
+    if (!lights.some((found) => sameLight(found, light))) lights.push(light);
+  }
+  return lights;
+}
+
+function playedArticulations(track: model.Track): Set<model.InstrumentArticulation> {
+  const played = new Set<model.InstrumentArticulation>();
+  for (const note of notesOf(track)) {
+    const articulation = note.getPercussionArticulation();
+    if (articulation) played.add(articulation);
   }
   return played;
 }

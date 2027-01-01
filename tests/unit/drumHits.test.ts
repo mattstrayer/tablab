@@ -1,27 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { midi, Settings } from '@coderline/alphatab';
-import { drumHits, lightOfHit, percussionNotesByTrack, tracedLightsByTrack, type TracedLights } from '../../src/kit/drumHits';
-import { lightForNoteKey } from '../../src/kit/mapping';
+import { drumHits, lightOfHit, lightsOfTrack, percussionNotesByTrack, tracedLightsByTrack, type TracedLights } from '../../src/kit/drumHits';
+import type { KitLight, PieceId } from '../../src/kit/mapping';
+import { articulationNames } from '../../src/player/tracks';
 import { heardNoteOns, loadFixture, midiFileOf } from './fixtures';
 
-function lightName(hit: midi.NoteOnEvent): string {
-  const light = lightForNoteKey(hit.noteKey);
-  return light.kind === 'piece' ? `${light.piece}:${light.state}` : `other:${light.name}`;
-}
+const nameOf = (light: KitLight): string => (light.kind === 'piece' ? `${light.piece}:${light.state}` : `other:${light.name}`);
 
-function litCounts(hits: midi.NoteOnEvent[]): Record<string, number> {
+/** What the kit shows for a heard hit of a track, as the player works it out: `piece:state` or `other:name`. */
+const lightName = (hit: midi.NoteOnEvent, traced?: TracedLights): string => nameOf(lightOfHit(hit, traced, new Map()));
+
+function litCounts(hits: midi.NoteOnEvent[], traced?: TracedLights): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const hit of hits) {
-    const name = lightName(hit);
+    const name = lightName(hit, traced);
     counts[name] = (counts[name] ?? 0) + 1;
   }
   return counts;
 }
 
-function rideStatesOf(hits: midi.NoteOnEvent[], traced: TracedLights | undefined): string[] {
+function statesOf(piece: PieceId, hits: midi.NoteOnEvent[], traced: TracedLights | undefined): string[] {
   return hits
     .map((hit) => lightOfHit(hit, traced, new Map()))
-    .flatMap((light) => (light.kind === 'piece' && light.piece === 'ride' ? [light.state] : []));
+    .flatMap((light) => (light.kind === 'piece' && light.piece === piece ? [light.state] : []));
 }
 
 // Task goals (2) and (7): each drum hit comes from a note-on event alphaTab reports, and the
@@ -38,14 +39,16 @@ describe("the drum hits of alphaTab's Drums.gp5 sample", () => {
 
   it('lights only pieces of the kit, in the amounts the file plays them', () => {
     // Worked out from the file's drum notes: 35 kick x108, 38 snare x51, 46 open hi-hat x32,
-    // 41 and 43 floor tom x5 and x7, 45 low tom x3, 47 mid tom x2, 49 left crash x1, 57 right crash x10, 52 china x4.
+    // 41 low floor tom x5, 43 high floor tom x7, 45 low tom x3, 47 low-mid tom x2, 49 left crash x1,
+    // 57 right crash x10, 52 china x4.
     expect(litCounts(drumHits(heardNoteOns(file), notes))).toEqual({
       'kick:hit': 108,
       'snare:hit': 51,
       'hihat:open': 32,
-      'floor:hit': 12,
-      'tom3:hit': 3,
-      'tom2:hit': 2,
+      'floorLow:hit': 5,
+      'floorHigh:hit': 7,
+      'tomLow:hit': 3,
+      'tomLowMid:hit': 2,
       'crash1:hit': 1,
       'crash2:hit': 10,
       'china:hit': 4,
@@ -64,8 +67,8 @@ describe("the three percussion tracks of alphaTab's Percussion.gp sample", () =>
   it('takes the notes each track plays from the file the player is given', () => {
     expect(score.tracks.map((track) => track.name)).toEqual(['Single Line', 'Two Lines', 'Three Lines']);
 
-    // The tracks play a cabasa (69), maracas (70) and a cowbell (56), none of which the kit draws,
-    // in quarter notes of 960 ticks: all three through bar 1, and the cowbell two beats into bar 2.
+    // The tracks play a cabasa (69), maracas (70) and a cowbell (56) in quarter notes of 960 ticks:
+    // all three through bar 1, and the cowbell two beats into bar 2.
     const bar1 = [0, 960, 1920, 2880];
     expect(notesByTrack).toEqual(
       new Map([
@@ -77,11 +80,13 @@ describe("the three percussion tracks of alphaTab's Percussion.gp sample", () =>
   });
 
   it('lights what the selected track plays and nothing from the other two', () => {
+    const traced = tracedLightsByTrack(score, new Settings());
     expect(heard.every((event) => event.track === 0)).toBe(true);
 
-    expect(litCounts(drumHits(heard, notesByTrack.get(0)))).toEqual({ 'other:Cabasa': 4 });
-    expect(litCounts(drumHits(heard, notesByTrack.get(1)))).toEqual({ 'other:Maracas': 4 });
-    expect(litCounts(drumHits(heard, notesByTrack.get(2)))).toEqual({ 'other:Cowbell': 6 });
+    expect(litCounts(drumHits(heard, notesByTrack.get(0)), traced.get(0))).toEqual({ 'other:Cabasa': 4 });
+    // Written in the file: the hit and the return of the left maraca and of the right one, all four on key 70.
+    expect(litCounts(drumHits(heard, notesByTrack.get(1)), traced.get(1))).toEqual({ 'other:Left maraca': 2, 'other:Right maraca': 2 });
+    expect(litCounts(drumHits(heard, notesByTrack.get(2)), traced.get(2))).toEqual({ 'cowbell:hit': 6 });
   });
 });
 
@@ -108,7 +113,7 @@ describe('the ride of the Kitlight ride sample', () => {
   const traced = tracedLightsByTrack(score, new Settings()).get(0);
 
   it('lights the edge for each Ride (edge) note and the bow or bell for the others, in the order they play', () => {
-    const rideStates = rideStatesOf(heard, traced);
+    const rideStates = statesOf('ride', heard, traced);
 
     // Written in the sample: bar 1 rides edge, bow x4, bell, bow x2 and bar 2 edge, bow x4, bell,
     // bow, edge. Both play twice, then a simile bar plays bar 2 once more.
@@ -125,21 +130,23 @@ describe('the ride of the Kitlight ride sample', () => {
   });
 });
 
-// Ride Cymbal 2: alphaTab's default kit plays all four Ride Cymbal 2 articulations on key 59, the
-// key the kit lights as the edge, and the kit still lights its middle and choke as the bow and its bell as the bell.
+// Ride Cymbal 2: alphaTab's default kit plays all four Ride Cymbal 2 articulations on key 59, and
+// the kit still lights each as the stroke it is written as.
+// Asked for: more cymbals for larger kits, so Ride Cymbal 2 is a second ride with its own choke.
 describe('the ride of the Kitlight Ride Cymbal 2 sample', () => {
   const score = loadFixture('ride-cymbal-2-groove.gp');
   const file = midiFileOf(score);
   const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));
 
-  it('lights the bow, bell or edge each Ride Cymbal 2 note is written as, in the order they play', () => {
-    const rideStates = rideStatesOf(heard, tracedLightsByTrack(score, new Settings()).get(0));
+  it('lights the bow, bell, edge or choke each Ride Cymbal 2 note is written as, on the second ride, in the order they play', () => {
+    const traced = tracedLightsByTrack(score, new Settings()).get(0);
 
     // Written in the sample: bar 1 middle x5, bell, middle, edge and bar 2 bell, middle x5, choke.
-    expect(rideStates).toEqual([
+    expect(statesOf('ride2', heard, traced)).toEqual([
       ...['bow', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'edge'],
-      ...['bell', 'bow', 'bow', 'bow', 'bow', 'bow', 'bow'],
+      ...['bell', 'bow', 'bow', 'bow', 'bow', 'bow', 'choke'],
     ]);
+    expect(statesOf('ride', heard, traced)).toEqual([]);
   });
 });
 
@@ -172,7 +179,7 @@ describe('the two drum tracks of the Kitlight two drum tracks sample', () => {
     expect(litAt(drumHits(heard, notesByTrack.get(1)))).toEqual(
       new Set([
         ...['2880 snare:hit', '3360 snare:hit', '3840 kick:hit', '5280 snare:hit', '5760 snare:hit', '6000 snare:hit'],
-        ...['6240 tom1:hit', '6480 tom1:hit', '6720 tom2:hit', '6960 tom2:hit', '7200 floor:hit', '7440 floor:hit'],
+        ...['6240 tomHighMid:hit', '6480 tomHighMid:hit', '6720 tomLowMid:hit', '6960 tomLowMid:hit', '7200 floorLow:hit', '7440 floorLow:hit'],
       ]),
     );
   });
@@ -183,5 +190,60 @@ describe('the two drum tracks of the Kitlight two drum tracks sample', () => {
 it('names a hit by the file when General MIDI has no name for its key', () => {
   const hit = new midi.NoteOnEvent(0, 0, 9, 99, 100);
 
-  expect(lightOfHit(hit, undefined, new Map([[99, 'Brush swirl']]))).toEqual({ kind: 'other', key: 99, name: 'Brush swirl' });
+  expect(lightOfHit(hit, undefined, new Map([[99, 'Brush swirl']]))).toEqual({ kind: 'other', name: 'Brush swirl' });
+});
+
+// Asked for: larger kits, with full coverage of what a tab can name. The big kit sample plays two
+// kicks, six toms, two crashes, splash, china, both rides, cowbell and tambourine, every stroke the
+// kit tells apart, and a bar of hand percussion.
+describe('the Kitlight big kit sample', () => {
+  const score = loadFixture('big-kit.gp');
+  const file = midiFileOf(score);
+  const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));
+  const traced = tracedLightsByTrack(score, new Settings()).get(0);
+  const at = (tick: number) => heard.filter((hit) => hit.tick === tick).map((hit) => lightName(hit, traced)).sort();
+  // The sample is in 4/4: a bar is 3840 ticks and an eighth note 480.
+  const eighth = (bar: number, place: number) => (bar - 1) * 3840 + (place - 1) * 480;
+
+  it('lights each stroke as it is written, also where two strokes share a key', () => {
+    // Bar 1: a half-open hi-hat on the fourth eighth, a rim shot under an open hi-hat on the seventh, the pedal on the eighth.
+    expect(at(eighth(1, 4))).toEqual(['hihat:half', 'kick:hit']);
+    expect(at(eighth(1, 7))).toEqual(['hihat:open', 'snare:rimShot']);
+    expect(at(eighth(1, 8))).toEqual(['hihat:pedal']);
+    // Bar 2: a cross-stick under the ride's bell, then its edge, and its choke at the end.
+    expect(at(eighth(2, 3))).toEqual(['ride:bell', 'snare:crossStick']);
+    expect(at(eighth(2, 4))).toEqual(['ride:edge']);
+    expect(at(eighth(2, 8))).toEqual(['ride:choke']);
+    // Bar 3: Ride Cymbal 2 with the cowbell and tambourine between its strokes.
+    expect(at(eighth(3, 2))).toEqual(['cowbell:hit']);
+    expect(at(eighth(3, 4))).toEqual(['tambourine:hit']);
+    expect(at(eighth(3, 8))).toEqual(['ride2:choke']);
+    // Bars 5 and 6: each crash, the splash and the china are hit on one beat and choked on the next.
+    expect([1, 3, 5, 7].map((place) => at(eighth(5, place)).filter((name) => name.startsWith('crash')))).toEqual([
+      ['crash2:hit'],
+      ['crash2:choke'],
+      ['crash1:hit'],
+      ['crash1:choke'],
+    ]);
+    expect([3, 7].map((place) => at(eighth(6, place)))).toEqual([['splash:choke'], ['china:choke']]);
+  });
+
+  // Every piece and stroke the sample is written to show, and each sound the kit has no piece for.
+  const WRITTEN = [
+    ...['kick:hit', 'kick2:hit', 'snare:hit', 'snare:rimShot', 'snare:crossStick'],
+    ...['hihat:closed', 'hihat:half', 'hihat:open', 'hihat:pedal'],
+    ...['tomHigh:hit', 'tomHighMid:hit', 'tomLowMid:hit', 'tomLow:hit', 'floorHigh:hit', 'floorLow:hit'],
+    ...['crash1:hit', 'crash1:choke', 'crash2:hit', 'crash2:choke', 'splash:hit', 'splash:choke', 'china:hit', 'china:choke'],
+    ...['ride:bow', 'ride:bell', 'ride:edge', 'ride:choke', 'ride2:bow', 'ride2:bell', 'ride2:edge', 'ride2:choke'],
+    ...['cowbell:hit', 'tambourine:hit'],
+    ...['Cabasa', 'Hand clap', 'Triangle', 'Claves', 'High conga', 'Low conga', 'Vibraslap', 'High wood block'].map((name) => `other:${name}`),
+  ].sort();
+
+  it('lights every piece and stroke of the large kit as it plays, and names each sound the kit has no piece for', () => {
+    expect([...new Set(heard.map((hit) => lightName(hit, traced)))].sort()).toEqual(WRITTEN);
+  });
+
+  it('reads the same pieces, strokes and names from the written notes, for the kit it draws and its drum tab', () => {
+    expect(lightsOfTrack(score.tracks[0], articulationNames(score.tracks[0])).map(nameOf).sort()).toEqual(WRITTEN);
+  });
 });

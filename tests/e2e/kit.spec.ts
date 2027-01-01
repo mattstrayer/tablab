@@ -19,7 +19,8 @@ const otherItems = (page: Page) => page.getByTestId('kit-other-item');
 // lights as a different state from a closed one.
 test('lights the kick, snare and both hi-hat states as the demo groove plays', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('[data-piece]')).toHaveCount(12);
+  // A five-piece kit with hi-hat, crash and ride: the groove plays no piece of a larger one.
+  await expect(page.locator('[data-piece]')).toHaveCount(8);
   await startPlaying(page);
 
   // The groove opens on a kick and a closed hi-hat; its second bar ends on an open hi-hat.
@@ -85,16 +86,15 @@ test('lights each piece in a red that stands further from the unlit kit than the
 });
 
 // A sound with no piece lights its name on the "other" strip in the kit's red, with its text at WCAG AA's 4.5:1.
-test("lights the cowbell's name on the other strip in red with readable text", async ({ page }) => {
+test("lights the cabasa's name on the other strip in red with readable text", async ({ page }) => {
   // The name's colours fade in; with no fade they are read where they land.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/Percussion.gp');
-  await page.getByTestId('track-picker').selectOption('2');
   await startPlaying(page);
-  await expect.poll(litNames(page), { timeout: 30_000 }).toContain('other:Cowbell');
+  await expect.poll(litNames(page), { timeout: 30_000 }).toContain('other:Cabasa');
 
-  const chip = (await lookOf(page, 'other:Cowbell'))!.chip!;
+  const chip = (await lookOf(page, 'other:Cabasa'))!.chip!;
   expect(isRed(parseColour(chip.background))).toBe(true);
   expect(contrastRatio(parseColour(chip.text), parseColour(chip.background))).toBeGreaterThanOrEqual(4.5);
 });
@@ -161,15 +161,80 @@ test('names the cabasa on the other strip for the first percussion track and not
   await expect(page.locator('[data-piece][data-lit="true"]')).toHaveCount(0);
 });
 
-test('names the cowbell on the other strip once the third percussion track is selected', async ({ page }) => {
+// Asked for: the other pieces a larger kit holds. A cowbell is a piece of the kit, drawn on the kick when the track plays one.
+test('draws a cowbell on the kit and lights it once the third percussion track is selected', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/Percussion.gp');
+  await expect(page.locator('[data-piece="cowbell"]')).toHaveCount(0);
   await page.getByTestId('track-picker').selectOption('2');
+  await expect(page.locator('[data-piece="cowbell"]')).toBeVisible();
   await startPlaying(page);
 
-  await expect.poll(litNames(page), { timeout: 30_000 }).toContain('other:Cowbell');
+  await expect.poll(litNames(page), { timeout: 30_000 }).toContain('cowbell:hit');
   await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(1500);
 
-  expect(await litNames(page)()).toEqual(['other:Cowbell']);
-  await expect(otherItems(page)).toHaveText(['Cowbell']);
+  expect(await litNames(page)()).toEqual(['cowbell:hit']);
+  await expect(otherItems(page)).toHaveCount(0);
+});
+
+// Asked for: a kit that accounts for larger kits, with more toms and more cymbals, and lights all a
+// tab can name. The big kit sample plays two kicks, six toms, two crashes, two rides, splash, china,
+// cowbell and tambourine over eight bars, then eight sounds the kit has no piece for.
+test('draws each piece of the big kit sample under its name and lights each as it is played', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('big-kit.gp');
+
+  const names = await page.locator('[data-piece]').evaluateAll((pieces) => pieces.map((piece) => piece.querySelector('title')?.textContent));
+  expect(names.sort()).toEqual(
+    [
+      ...['Kick, left', 'Kick, right', 'Snare', 'Hi-hat'],
+      ...['High tom', 'High-mid tom', 'Low-mid tom', 'Low tom', 'Floor tom, high', 'Floor tom, low'],
+      ...['Crash, left', 'Crash, right', 'Ride, right', 'Ride, left', 'China', 'Splash', 'Cowbell', 'Tambourine'],
+    ].sort(),
+  );
+  // Each sound the kit has no piece for has its place on the strip before it is heard.
+  await expect(otherItems(page)).toHaveText(['Cabasa', 'Hand clap', 'Triangle', 'Claves', 'High conga', 'Low conga', 'Vibraslap', 'High wood block']);
+  await expect(page.locator('[data-lit="true"]')).toHaveCount(0);
+
+  await startPlaying(page);
+
+  await expect
+    .poll(async () => (await litNames(page)()).sort(), { timeout: 60_000 })
+    .toEqual(
+      [
+        ...['kick:hit', 'kick2:hit', 'snare:hit', 'snare:rimShot', 'snare:crossStick'],
+        ...['hihat:closed', 'hihat:half', 'hihat:open', 'hihat:pedal'],
+        ...['tomHigh:hit', 'tomHighMid:hit', 'tomLowMid:hit', 'tomLow:hit', 'floorHigh:hit', 'floorLow:hit'],
+        ...['crash1:hit', 'crash1:choke', 'crash2:hit', 'crash2:choke', 'splash:hit', 'splash:choke', 'china:hit', 'china:choke'],
+        ...['ride:bow', 'ride:bell', 'ride:edge', 'ride:choke', 'ride2:bow', 'ride2:bell', 'ride2:edge', 'ride2:choke'],
+        ...['cowbell:hit', 'tambourine:hit'],
+        ...['Cabasa', 'Hand clap', 'Triangle', 'Claves', 'High conga', 'Low conga', 'Vibraslap', 'High wood block'].map((name) => `other:${name}`),
+      ].sort(),
+    );
+  await expect(otherItems(page)).toHaveCount(8);
+});
+
+// Asked for: larger kits. A kit with more pieces is drawn wider, at the height of the standard kit,
+// so its drums are no smaller on screen; in a window too narrow for that it still fits the width.
+test('draws the big kit as tall as the standard kit in a wide window and within the width of a narrow one', async ({ page }) => {
+  const kitBox = async () => (await page.locator('svg.kit').boundingBox())!;
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.goto('/');
+  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+  const standard = await kitBox();
+
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.locator('[data-piece]')).toHaveCount(18);
+  const big = await kitBox();
+
+  expect(big.height).toBeCloseTo(standard.height, 0);
+  expect(big.width).toBeGreaterThan(standard.width * 1.1);
+
+  await page.setViewportSize({ width: 700, height: 800 });
+  const narrow = await kitBox();
+  expect(narrow.x).toBeGreaterThanOrEqual(0);
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(700);
+  expect(narrow.height).toBeLessThan(big.height);
 });

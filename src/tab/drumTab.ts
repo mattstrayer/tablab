@@ -1,6 +1,7 @@
 import { model } from '@coderline/alphatab';
-import { articulationLight } from '../kit/drumHits';
-import { lightForNoteKey, type PieceId } from '../kit/mapping';
+import { lightOfNote, lightsOfTrack, type DrumNote } from '../kit/drumHits';
+import { planKit } from '../kit/kitPlan';
+import type { PieceId } from '../kit/mapping';
 
 /**
  * A drum tab: one line per piece of the kit the track plays, with each hit marked where it falls
@@ -13,7 +14,7 @@ export interface DrumTab {
 }
 
 export interface TabLine {
-  /** A piece of the kit, `hihatPedal`, or `other:<key>` for a sound the kit has no piece for. */
+  /** A piece of the kit, `hihatPedal`, or `other:<name>` for a sound the kit has no piece for. */
   id: string;
   /** The short name drum tabs print at the start of the line, such as HH or SD. */
   code: string;
@@ -21,10 +22,11 @@ export interface TabLine {
 }
 
 /**
- * The letters drum tabs use: x a cymbal or closed hi-hat (also a cross-stick on the snare line),
- * o a drum or an open hi-hat, capitals an accent, g a ghost note, f a flam, b the ride bell.
+ * The marks drum tabs use: x a cymbal or closed hi-hat (also a cross-stick on the snare line),
+ * o a drum or an open hi-hat, ø a half-open hi-hat, capitals an accent, g a ghost note, f a flam,
+ * b a ride's bell, # a choked cymbal and @ a rim shot.
  */
-export type TabMark = 'x' | 'X' | 'o' | 'O' | 'g' | 'f' | 'b' | 'B';
+export type TabMark = 'x' | 'X' | 'o' | 'O' | 'ø' | 'g' | 'f' | 'b' | 'B' | '#' | '@';
 
 export interface TabHit {
   /** Index into `DrumTab.lines`. */
@@ -67,32 +69,37 @@ export const QUARTER_NOTE_TICKS = 960;
 
 const PEDAL_LINE = 'hihatPedal';
 
-// Top to bottom in the order drum tabs list them: cymbals, hi-hat, snare, toms high to low, kick, hi-hat pedal.
-const KIT_LINES: ReadonlyArray<{ id: PieceId | typeof PEDAL_LINE; code: string; name: string }> = [
-  { id: 'china', code: 'CH', name: 'China' },
-  { id: 'splash', code: 'SP', name: 'Splash' },
-  { id: 'crash1', code: 'C1', name: 'Crash, left' },
-  { id: 'crash2', code: 'C2', name: 'Crash, right' },
-  { id: 'ride', code: 'RD', name: 'Ride' },
-  { id: 'hihat', code: 'HH', name: 'Hi-hat' },
-  { id: 'snare', code: 'SD', name: 'Snare' },
-  { id: 'tom1', code: 'T1', name: 'High tom' },
-  { id: 'tom2', code: 'T2', name: 'Mid tom' },
-  { id: 'tom3', code: 'T3', name: 'Low tom' },
-  { id: 'floor', code: 'FT', name: 'Floor tom' },
-  { id: 'kick', code: 'BD', name: 'Kick' },
-  { id: PEDAL_LINE, code: 'HF', name: 'Hi-hat pedal' },
+// Top to bottom in the order drum tabs list them: cymbals, hi-hat, hand percussion, snare, toms
+// high to low, kicks, hi-hat pedal.
+const LINE_ORDER: ReadonlyArray<PieceId | typeof PEDAL_LINE> = [
+  'china',
+  'splash',
+  'crash1',
+  'crash2',
+  'ride',
+  'ride2',
+  'hihat',
+  'tambourine',
+  'cowbell',
+  'snare',
+  'tomHigh',
+  'tomHighMid',
+  'tomLowMid',
+  'tomLow',
+  'floorHigh',
+  'floorLow',
+  'kick',
+  'kick2',
+  PEDAL_LINE,
 ];
 
-const CYMBALS: ReadonlySet<string> = new Set(['china', 'splash', 'crash1', 'crash2', 'ride', 'hihat']);
+// The pieces struck on metal, which tabs mark x where a drum gets o.
+const METAL: ReadonlySet<PieceId> = new Set(['china', 'splash', 'crash1', 'crash2', 'ride', 'ride2', 'hihat', 'tambourine', 'cowbell']);
 
-export interface NoteLike {
-  /** The MIDI key alphaTab plays for the note; for a drum note, its articulation's output MIDI number. */
-  realValue: number;
+export interface NoteLike extends DrumNote {
   isGhost: boolean;
   accentuated: model.AccentuationType;
   isTieDestination: boolean;
-  getPercussionArticulation(): Parameters<typeof articulationLight>[0] | null;
 }
 
 export interface TrackForTab {
@@ -124,28 +131,29 @@ interface Stroke {
 
 const DRUM_MARKS: ReadonlySet<TabMark> = new Set(['o', 'O', 'g']);
 
-/**
- * Where a note goes in the tab and the letter it gets, from the same mapping that lights the kit:
- * the stroke its notation marks where its key would read another (`articulationLight`), else its key.
- */
+/** Where a note goes in the tab and the mark it gets, from the same light the kit shows when it is heard. */
 function strokeOf(note: NoteLike, fileNames: ReadonlyMap<number, string>): Stroke {
-  const articulation = note.getPercussionArticulation();
-  const light = (articulation && articulationLight(articulation)) ?? lightForNoteKey(note.realValue, fileNames);
+  const light = lightOfNote(note, fileNames);
   const accent = note.accentuated === model.AccentuationType.Normal || note.accentuated === model.AccentuationType.Heavy;
-  if (light.kind === 'other') return { lineId: `other:${light.key}`, mark: accent ? 'X' : 'x', otherName: light.name };
+  if (light.kind === 'other') return { lineId: `other:${light.name}`, mark: accent ? 'X' : 'x', otherName: light.name };
   const { piece, state } = light;
   if (state === 'pedal') return { lineId: PEDAL_LINE, mark: 'x' };
   if (state === 'crossStick') return { lineId: piece, mark: 'x' };
+  if (state === 'rimShot') return { lineId: piece, mark: '@' };
+  if (state === 'choke') return { lineId: piece, mark: '#' };
   if (state === 'bell') return { lineId: piece, mark: accent ? 'B' : 'b' };
   if (state === 'open') return { lineId: piece, mark: accent ? 'O' : 'o' };
-  if (CYMBALS.has(piece)) return { lineId: piece, mark: accent ? 'X' : 'x' };
+  if (state === 'half') return { lineId: piece, mark: 'ø' };
+  if (METAL.has(piece)) return { lineId: piece, mark: accent ? 'X' : 'x' };
   if (note.isGhost) return { lineId: piece, mark: 'g' };
   return { lineId: piece, mark: accent ? 'O' : 'o' };
 }
 
 /**
- * Builds the drum tab of a percussion track. `fileNames` names the file's own articulations by
- * note key, as the kit's "other" strip does, for sounds General MIDI does not name.
+ * Builds the drum tab of a percussion track. Each line goes by the names its piece has on the kit
+ * drawn for the track, so the line T2 and the drum the kit names for it are numbered the same way.
+ * `fileNames` names the file's own articulations by note key, as the kit's "other" strip does, for
+ * sounds General MIDI does not name.
  */
 export function drumTabOf(
   track: TrackForTab,
@@ -185,11 +193,11 @@ export function drumTabOf(
     return strokes;
   });
 
-  const lines: TabLine[] = KIT_LINES.filter((line) => used.has(line.id)).map((line) => ({ ...line }));
-  // Two crashes are told apart as C1 and C2; a track with one calls it CC, as most tabs do.
-  const crashes = lines.filter((line) => line.id === 'crash1' || line.id === 'crash2');
-  if (crashes.length === 1) crashes[0].code = 'CC';
-  for (const [id, name] of [...otherNames].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))) {
+  const { labels } = planKit(lightsOfTrack(track, fileNames));
+  const lines: TabLine[] = LINE_ORDER.filter((id) => used.has(id)).map((id) =>
+    id === PEDAL_LINE ? { id, code: 'HF', name: 'Hi-hat pedal' } : { id, ...labels.get(id)! },
+  );
+  for (const [id, name] of [...otherNames].sort(([, a], [, b]) => a.localeCompare(b, 'en', { numeric: true }))) {
     lines.push({ id, code: name, name });
   }
   const lineIndex = new Map(lines.map((line, index) => [line.id, index]));

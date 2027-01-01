@@ -8,7 +8,8 @@ import {
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
-import { drumHits, lightOfHit, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
+import { drumHits, lightOfHit, lightsOfTrack, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
+import { planKit, type KitPlan } from '../kit/kitPlan';
 import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
@@ -41,8 +42,8 @@ export interface EngineEvents {
   /** The bars being looped; null when no loop is set. Also reports a range the visitor selected on the notation. */
   onLoopRange(range: BarRange | null): void;
   onTrackSelected(trackIndex: number): void;
-  /** Whether the selected track is a percussion track, which the kit follows. */
-  onKitTrack(shown: boolean): void;
+  /** The kit the selected track plays, which the kit drawing follows; null when that track is not percussion. */
+  onKitTrack(plan: KitPlan | null): void;
   /** The drum tab of the selected track; null when the selected track is not percussion. */
   onDrumTab(tab: DrumTab | null): void;
   /** Where playback is in the score, for the drum tab's cursor. */
@@ -547,7 +548,7 @@ export class KitlightEngine {
     this._selectedTrack = track.index;
     const drums = isPercussionTrack(track);
     this._fileNames = drums ? articulationNames(track) : new Map();
-    this._events.onKitTrack(drums);
+    this._events.onKitTrack(drums ? planKit(lightsOfTrack(track, this._fileNames)) : null);
     this._events.onDrumTab(drums ? drumTabOf(track, track.score.masterBars, this._fileNames) : null);
   }
 

@@ -5,6 +5,8 @@
 //   ride-groove.gp       a ride groove that plays the ride's bow, bell and edge, with a repeat and a simile bar
 //   ride-cymbal-2-groove.gp  the same kind of groove on Ride Cymbal 2 only: its middle, bell, edge and choke
 //   two-drum-tracks.gp   two drum tracks that play the snare and kick at different times, and once together
+//   big-kit.gp           a large kit: two kicks, six toms, two crashes, splash, china, both rides, cowbell and
+//                        tambourine, with every stroke the kit tells apart and a bar of hand percussion
 //   repeat-groove.gp     bars 2 and 3 inside repeat signs, then bars 4 and 5 repeated with bar 5 as
 //                        the first ending and bar 6 as the second, so it plays bars 1 2 3 2 3 4 5 4 6
 import { writeFileSync } from 'node:fs';
@@ -97,6 +99,29 @@ const REPEAT_GROOVE_TEX = `
 \\ae (2) :8 snarehit snarehit hightomhit hightomhit midtomhit midtomhit lowfloortomhit (kickhit crashmediumhit) |
 `;
 
+// Bar by bar: hi-hat strokes over two kicks; the ride's strokes; Ride Cymbal 2's strokes with cowbell and
+// tambourine; a roll down all six toms into splash and china; each crash and its choke; splash and
+// china and their chokes; sounds the kit has no piece for; both kicks and both crashes together.
+const BIG_KIT_TEX = `
+\\title "Kitlight big kit sample"
+\\subtitle "Written for Kitlight"
+\\tempo 100
+\\track ("Drums" "dr")
+\\instrument percussion
+\\staff {score}
+\\clef neutral
+\\articulation defaults
+\\ts (4 4)
+:8 (kickhit crashhighhit) (kickhit2 hihatclosed) (snarehit hihatclosed) (kickhit hihathalf) (kickhit2 hihatclosed) (kickhit hihatclosed) (snarerimshot hihatopen) pedalhihathit |
+(kickhit ridemiddle) ridemiddle (snaresidestick ridebell) rideedge (kickhit ridemiddle) (kickhit2 ridemiddle) (snarehit ridebell) ridechoke |
+(kickhit ridemiddle2) cowbellmediumhit (snarehit ridebell2) tambourinehit (kickhit rideedge2) cowbellmediumhit (electricsnarehit ridemiddle2) ridechoke2 |
+:16 highfloortomhit highfloortomhit hightomhit hightomhit midtomhit midtomhit lowtomhit lowtomhit verylowtomhit verylowtomhit lowfloortomhit lowfloortomhit :8 (kickhit splashhit) (kickhit2 chinahit) |
+:4 (kickhit crashmediumhit) crashmediumchoke (kickhit2 crashhighhit) crashhighchoke |
+(kickhit splashhit) splashchoke (kickhit2 chinahit) chinachoke |
+:8 cabasahit handclaphit trianglehit claveshit congahighhit congalowhit vibraslaphit woodblockhighhit |
+:4 (kickhit kickhit2 crashhighhit crashmediumhit) r r r |
+`;
+
 function write(name, tex) {
   const bytes = new exporter.Gp7Exporter().export(importer.ScoreLoader.loadAlphaTex(tex));
   writeFileSync(new URL(`../tests/fixtures/${name}`, import.meta.url), bytes);
@@ -108,4 +133,5 @@ write('guitar-and-drums.gp', GUITAR_AND_DRUMS_TEX);
 write('ride-groove.gp', RIDE_GROOVE_TEX);
 write('ride-cymbal-2-groove.gp', RIDE_CYMBAL_2_GROOVE_TEX);
 write('two-drum-tracks.gp', TWO_DRUM_TRACKS_TEX);
+write('big-kit.gp', BIG_KIT_TEX);
 write('repeat-groove.gp', REPEAT_GROOVE_TEX);

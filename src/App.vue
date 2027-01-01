@@ -134,7 +134,12 @@ function onTrackChange(event: Event): void {
       <div v-if="dragging" class="drop-overlay" aria-hidden="true">Drop a tab file to open it</div>
     </main>
 
-    <DrumKit v-if="player.kitVisible.value" :pieces="player.kit.pieces" :others="player.kit.others.value" />
+    <DrumKit
+      v-if="player.kitVisible.value"
+      :pieces="player.kit.pieces"
+      :others="player.kit.others.value"
+      :plan="player.kitPlan.value"
+    />
 
     <TransportBar :player="player" :phone="phone" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
 

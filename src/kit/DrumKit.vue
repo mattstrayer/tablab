@@ -1,152 +1,193 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import KitCymbal from './KitCymbal.vue';
+import KitDrum from './KitDrum.vue';
+import KitHiHat from './KitHiHat.vue';
+import KitKick from './KitKick.vue';
 import type { OtherLight, PieceLight } from './kitLights';
-import type { PieceId, PieceState } from './mapping';
+import { FLOOR, layoutKit, type CymbalPlace, type DrumPlace } from './kitLayout';
+import type { KitPlan } from './kitPlan';
+import type { PieceId } from './mapping';
 
 const props = defineProps<{
   pieces: Record<PieceId, PieceLight>;
   others: OtherLight[];
+  /** The kit of the followed track: the pieces drawn and what each is called. */
+  plan: KitPlan;
 }>();
 
-// The kit as the drummer sees it, hi-hat on the left, drawn in a 900-wide box looking at it from the front and a little above.
-const RACK_TOMS = [
-  { id: 'tom1', label: 'High tom', cx: 336, cy: 252, rx: 60, ry: 19, depth: 40 },
-  { id: 'tom2', label: 'Mid tom', cx: 452, cy: 236, rx: 66, ry: 21, depth: 44 },
-  { id: 'tom3', label: 'Low tom', cx: 572, cy: 252, rx: 60, ry: 19, depth: 40 },
-] as const;
-const SNARE = { cx: 228, cy: 388, rx: 86, ry: 25, depth: 38 };
-const FLOOR_TOM = { cx: 708, cy: 386, rx: 84, ry: 26, depth: 84 };
+const layout = computed(() => layoutKit(props.plan.pieces));
+const viewBox = computed(() => {
+  const { x, y, width, height } = layout.value.viewBox;
+  return `${x} ${y} ${width} ${height}`;
+});
+const aspect = computed(() => layout.value.viewBox.width / layout.value.viewBox.height);
+const nameOf = (id: PieceId): string => props.plan.labels.get(id)?.name ?? id;
 
-const CYMBALS = [
-  { id: 'crash1', label: 'Crash, left', cx: 212, cy: 128, rx: 102, ry: 21, tilt: -8 },
-  { id: 'splash', label: 'Splash', cx: 372, cy: 96, rx: 48, ry: 11, tilt: -4 },
-  { id: 'china', label: 'China', cx: 568, cy: 92, rx: 74, ry: 16, tilt: 5 },
-  { id: 'crash2', label: 'Crash, right', cx: 696, cy: 132, rx: 98, ry: 20, tilt: 7 },
-  { id: 'ride', label: 'Ride', cx: 792, cy: 236, rx: 100, ry: 20, tilt: 6 },
-] as const;
+// Cymbals higher up the drawing are further from the drummer, so they are drawn first.
+const cymbals = computed(() => [...layout.value.cymbals].sort((a, b) => a.cy - b.cy));
 
-const HIHAT = { cx: 95, cy: 292, rx: 72, ry: 13 };
+const lit = (id: PieceId): boolean => props.pieces[id].lit;
 
-function on(id: PieceId, state: PieceState): boolean {
-  const piece = props.pieces[id];
-  return piece.lit && piece.state === state;
+/** A cymbal's stand: an upright from its foot to an elbow under the cymbal, and a boom arm from there to the cymbal. */
+function standOf(cymbal: CymbalPlace): { foot: { x: number; y: number }; elbow: { x: number; y: number }; onFloor: boolean } {
+  const onFloor = cymbal.foot.y > FLOOR - 40;
+  return { foot: cymbal.foot, elbow: { x: cymbal.foot.x, y: onFloor ? cymbal.cy + 64 : cymbal.cy + 40 }, onFloor };
 }
 
-function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth: number }): string {
-  const left = drum.cx - drum.rx;
-  return `M${left} ${drum.cy} v${drum.depth} a${drum.rx} ${drum.ry} 0 0 0 ${drum.rx * 2} 0 v${-drum.depth} z`;
+/** What holds a rack tom up: an arm from the kick it is over, or a stand of its own when it is out past the kicks. */
+function mountOf(tom: DrumPlace): { x1: number; y1: number; x2: number; y2: number; onFloor: boolean } {
+  const kick = layout.value.kicks.reduce((near, next) => (Math.abs(next.cx - tom.cx) < Math.abs(near.cx - tom.cx) ? next : near));
+  const from = { x1: tom.cx, y1: tom.cy + tom.depth };
+  if (Math.abs(kick.cx - tom.cx) > kick.r + 40) return { ...from, x2: tom.cx, y2: FLOOR - 12, onFloor: true };
+  return { ...from, x2: kick.cx + (tom.cx - kick.cx) * 0.22, y2: kick.cy - kick.r - 18, onFloor: false };
 }
+
+const cowbell = computed(() => {
+  const at = layout.value.cowbell;
+  if (!at) return null;
+  const { x, y } = at;
+  return {
+    ...at,
+    body: `M${x - 12} ${y - 24} L${x + 12} ${y - 24} L${x + 22} ${y + 12} A22 6.5 0 0 1 ${x - 22} ${y + 12} z`,
+    streak: `M${x - 6} ${y - 22} L${x - 1} ${y - 22} L${x - 3} ${y + 14} L${x - 12} ${y + 14} z`,
+  };
+});
+
+// The jingles show along the near side of the tambourine's frame.
+const jingles = computed(() => {
+  const at = layout.value.tambourine;
+  if (!at) return [];
+  return [-64, -34, -8, 18, 44, 70].map((degrees) => {
+    const angle = (degrees * Math.PI) / 180;
+    return { x: at.x + 34 * Math.sin(angle), y: at.y + 10 * Math.cos(angle) + 1 };
+  });
+});
 </script>
 
 <template>
   <section class="kit-panel" data-testid="kit">
     <svg
       class="kit"
-      viewBox="0 60 900 456"
+      :viewBox="viewBox"
+      :style="{ '--kit-aspect': aspect }"
       role="img"
       aria-label="Drum kit. Each piece lights as the playing drum track hits it."
-          >
+    >
+      <defs>
+        <linearGradient id="kit-wrap" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#0a1a36" />
+          <stop offset="0.14" stop-color="#173f80" />
+          <stop offset="0.3" stop-color="#4c8ade" />
+          <stop offset="0.38" stop-color="#2e66b8" />
+          <stop offset="0.72" stop-color="#153a78" />
+          <stop offset="1" stop-color="#071226" />
+        </linearGradient>
+        <linearGradient id="kit-steel" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#3b414d" />
+          <stop offset="0.16" stop-color="#aeb6c3" />
+          <stop offset="0.3" stop-color="#f4f7fb" />
+          <stop offset="0.44" stop-color="#a3abb8" />
+          <stop offset="0.78" stop-color="#626b7a" />
+          <stop offset="1" stop-color="#2c313b" />
+        </linearGradient>
+        <linearGradient id="kit-chrome" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#5a6372" />
+          <stop offset="0.2" stop-color="#cdd4df" />
+          <stop offset="0.32" stop-color="#ffffff" />
+          <stop offset="0.5" stop-color="#9aa3b2" />
+          <stop offset="0.8" stop-color="#6a7382" />
+          <stop offset="1" stop-color="#3b414d" />
+        </linearGradient>
+        <linearGradient id="kit-rim" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#8f98a7" />
+          <stop offset="0.5" stop-color="#dfe4ec" />
+          <stop offset="1" stop-color="#f7f9fc" />
+        </linearGradient>
+        <radialGradient id="kit-head" cx="0.4" cy="0.36" r="0.78">
+          <stop offset="0" stop-color="#f6f4ee" />
+          <stop offset="0.68" stop-color="#e4e1d9" />
+          <stop offset="1" stop-color="#bfbcb3" />
+        </radialGradient>
+        <radialGradient id="kit-bronze" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#f2dfa0" />
+          <stop offset="0.45" stop-color="#d3b25c" />
+          <stop offset="0.85" stop-color="#b8953e" />
+          <stop offset="1" stop-color="#9c7c2c" />
+        </radialGradient>
+        <radialGradient id="kit-bell" cx="0.38" cy="0.3" r="0.8">
+          <stop offset="0" stop-color="#fbeebc" />
+          <stop offset="0.55" stop-color="#d3b25c" />
+          <stop offset="1" stop-color="#8d6f25" />
+        </radialGradient>
+        <radialGradient id="kit-felt" cx="0.4" cy="0.32" r="0.8">
+          <stop offset="0" stop-color="#f3f1ea" />
+          <stop offset="1" stop-color="#b3afa4" />
+        </radialGradient>
+        <radialGradient id="kit-shadow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#000000" stop-opacity="0.55" />
+          <stop offset="1" stop-color="#000000" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+
+      <!-- What stands behind the drums: the cymbal stands and what holds the rack toms. -->
       <g class="stand">
-        <line x1="95" y1="292" x2="95" y2="500" />
-        <line x1="214" y1="132" x2="196" y2="470" />
-        <line x1="372" y1="100" x2="372" y2="250" />
-        <line x1="568" y1="96" x2="574" y2="250" />
-        <line x1="696" y1="136" x2="708" y2="470" />
-        <line x1="796" y1="240" x2="806" y2="500" />
-        <line x1="228" y1="430" x2="228" y2="500" />
-        <line x1="228" y1="470" x2="180" y2="506" />
-        <line x1="228" y1="470" x2="276" y2="506" />
-        <line x1="662" y1="466" x2="650" y2="506" />
-        <line x1="754" y1="466" x2="768" y2="506" />
-      </g>
-
-      <g class="piece" data-piece="kick" :data-lit="pieces.kick.lit" :data-state="pieces.kick.state">
-        <title>Kick</title>
-        <ellipse class="shell" cx="450" cy="400" rx="114" ry="120" />
-        <ellipse class="rim" cx="450" cy="400" rx="105" ry="111" />
-        <ellipse class="head" cx="450" cy="400" rx="94" ry="100" />
-        <ellipse class="glow" :class="{ active: on('kick', 'hit') }" cx="450" cy="400" rx="94" ry="100" />
-        <ellipse class="glow-ring" :class="{ active: on('kick', 'hit') }" cx="450" cy="400" rx="105" ry="111" />
-      </g>
-
-      <g
-        v-for="drum in RACK_TOMS"
-        :key="drum.id"
-        class="piece"
-        :data-piece="drum.id"
-        :data-lit="pieces[drum.id].lit"
-        :data-state="pieces[drum.id].state"
-      >
-        <title>{{ drum.label }}</title>
-        <path class="shell" :d="shellPath(drum)" />
-        <ellipse class="rim" :cx="drum.cx" :cy="drum.cy" :rx="drum.rx" :ry="drum.ry" />
-        <ellipse class="head" :cx="drum.cx" :cy="drum.cy" :rx="drum.rx - 6" :ry="drum.ry - 2" />
-        <ellipse class="glow" :class="{ active: on(drum.id, 'hit') }" :cx="drum.cx" :cy="drum.cy" :rx="drum.rx - 6" :ry="drum.ry - 2" />
-        <ellipse class="glow-ring" :class="{ active: on(drum.id, 'hit') }" :cx="drum.cx" :cy="drum.cy" :rx="drum.rx" :ry="drum.ry" />
-      </g>
-
-      <g class="piece" data-piece="floor" :data-lit="pieces.floor.lit" :data-state="pieces.floor.state">
-        <title>Floor tom</title>
-        <path class="shell" :d="shellPath(FLOOR_TOM)" />
-        <ellipse class="rim" cx="708" cy="386" rx="84" ry="26" />
-        <ellipse class="head" cx="708" cy="386" rx="78" ry="24" />
-        <ellipse class="glow" :class="{ active: on('floor', 'hit') }" cx="708" cy="386" rx="78" ry="24" />
-        <ellipse class="glow-ring" :class="{ active: on('floor', 'hit') }" cx="708" cy="386" rx="84" ry="26" />
-      </g>
-
-      <g class="piece" data-piece="snare" :data-lit="pieces.snare.lit" :data-state="pieces.snare.state">
-        <title>Snare</title>
-        <path class="shell" :d="shellPath(SNARE)" />
-        <ellipse class="rim" cx="228" cy="388" rx="86" ry="25" />
-        <ellipse class="head" cx="228" cy="388" rx="80" ry="23" />
-        <ellipse class="glow" :class="{ active: on('snare', 'hit') }" cx="228" cy="388" rx="80" ry="23" />
-        <ellipse class="glow-ring" :class="{ active: on('snare', 'hit') || on('snare', 'crossStick') }" cx="228" cy="388" rx="86" ry="25" />
-        <line class="glow-stick" :class="{ active: on('snare', 'crossStick') }" x1="176" y1="396" x2="282" y2="378" />
-        <text class="state-label" :class="{ active: on('snare', 'crossStick') }" x="228" y="344" text-anchor="middle">cross-stick</text>
-      </g>
-
-      <g class="piece" data-piece="hihat" :data-lit="pieces.hihat.lit" :data-state="pieces.hihat.state">
-        <title>Hi-hat</title>
-        <ellipse class="cymbal" :cx="HIHAT.cx" :cy="HIHAT.cy" :rx="HIHAT.rx" :ry="HIHAT.ry" />
-        <ellipse class="glow" :class="{ active: on('hihat', 'open') }" :cx="HIHAT.cx" :cy="HIHAT.cy" :rx="HIHAT.rx" :ry="HIHAT.ry" />
-        <g class="hat-top" :class="{ lifted: on('hihat', 'open') }">
-          <ellipse class="cymbal" :cx="HIHAT.cx" :cy="HIHAT.cy - 11" :rx="HIHAT.rx" :ry="HIHAT.ry" />
-          <ellipse class="cymbal-bell" :cx="HIHAT.cx" :cy="HIHAT.cy - 12" rx="12" ry="4" />
-          <ellipse class="glow" :class="{ active: on('hihat', 'closed') || on('hihat', 'open') }" :cx="HIHAT.cx" :cy="HIHAT.cy - 11" :rx="HIHAT.rx" :ry="HIHAT.ry" />
-        </g>
-        <polygon class="pedal" points="58,458 132,458 144,484 46,484" />
-        <polygon class="glow" :class="{ active: on('hihat', 'pedal') }" points="58,458 132,458 144,484 46,484" />
-        <text class="state-label" :class="{ active: on('hihat', 'open') }" x="95" y="212" text-anchor="middle">open</text>
-        <text class="state-label" :class="{ active: on('hihat', 'pedal') }" x="95" y="446" text-anchor="middle">pedal</text>
-      </g>
-
-      <g
-        v-for="cymbal in CYMBALS"
-        :key="cymbal.id"
-        class="piece"
-        :data-piece="cymbal.id"
-        :data-lit="pieces[cymbal.id].lit"
-        :data-state="pieces[cymbal.id].state"
-      >
-        <title>{{ cymbal.label }}</title>
-        <g :transform="`rotate(${cymbal.tilt} ${cymbal.cx} ${cymbal.cy})`">
-          <ellipse class="cymbal" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
-          <ellipse class="cymbal-ring" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.62" :ry="cymbal.ry * 0.62" />
-          <ellipse class="cymbal-bell" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.16" :ry="cymbal.ry * 0.22" />
-          <template v-if="cymbal.id === 'ride'">
-            <ellipse class="glow" :class="{ active: on('ride', 'bow') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
-            <ellipse class="glow-ring" :class="{ active: on('ride', 'edge') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
-            <ellipse class="glow" :class="{ active: on('ride', 'bell') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.2" :ry="cymbal.ry * 0.3" />
-            <ellipse class="glow-ring" :class="{ active: on('ride', 'bell') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx * 0.3" :ry="cymbal.ry * 0.42" />
+        <template v-for="cymbal in layout.cymbals" :key="cymbal.id">
+          <template v-if="standOf(cymbal).onFloor">
+            <ellipse class="floor-shadow" :cx="cymbal.foot.x" :cy="FLOOR" rx="46" ry="9" />
+            <line v-for="side in [-1, 1]" :key="side" class="tube thin" :x1="cymbal.foot.x" :y1="cymbal.foot.y - 44" :x2="cymbal.foot.x + side * 40" :y2="FLOOR - 2" />
+            <circle v-for="side in [-1, 1]" :key="`foot ${side}`" class="rubber" :cx="cymbal.foot.x + side * 40" :cy="FLOOR - 2" r="4.5" />
           </template>
-          <template v-else>
-            <ellipse class="glow" :class="{ active: on(cymbal.id, 'hit') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
-            <ellipse class="glow-ring" :class="{ active: on(cymbal.id, 'hit') }" :cx="cymbal.cx" :cy="cymbal.cy" :rx="cymbal.rx" :ry="cymbal.ry" />
-          </template>
-        </g>
-        <template v-if="cymbal.id === 'ride'">
-          <text class="state-label" :class="{ active: on('ride', 'bell') }" x="792" y="186" text-anchor="middle">bell</text>
-          <text class="state-label" :class="{ active: on('ride', 'edge') }" x="792" y="186" text-anchor="middle">edge</text>
+          <line class="tube" :x1="cymbal.foot.x" :y1="cymbal.foot.y" :x2="standOf(cymbal).elbow.x" :y2="standOf(cymbal).elbow.y" />
+          <line class="tube-shine" :x1="cymbal.foot.x" :y1="cymbal.foot.y" :x2="standOf(cymbal).elbow.x" :y2="standOf(cymbal).elbow.y" />
+          <line class="tube thin" :x1="standOf(cymbal).elbow.x" :y1="standOf(cymbal).elbow.y" :x2="cymbal.cx" :y2="cymbal.cy + 3" />
+          <line class="tube-shine thin" :x1="standOf(cymbal).elbow.x" :y1="standOf(cymbal).elbow.y" :x2="cymbal.cx" :y2="cymbal.cy + 3" />
+          <rect class="lug" :x="standOf(cymbal).elbow.x - 6" :y="standOf(cymbal).elbow.y - 7" width="12" height="14" rx="3" />
         </template>
+        <template v-for="tom in layout.rackToms" :key="tom.id">
+          <template v-if="mountOf(tom).onFloor">
+            <line v-for="side in [-1, 1]" :key="side" class="tube thin" :x1="tom.cx" :y1="FLOOR - 56" :x2="tom.cx + side * 40" :y2="FLOOR - 2" />
+            <circle v-for="side in [-1, 1]" :key="`foot ${side}`" class="rubber" :cx="tom.cx + side * 40" :cy="FLOOR - 2" r="4.5" />
+          </template>
+          <line class="tube" :x1="mountOf(tom).x1" :y1="mountOf(tom).y1" :x2="mountOf(tom).x2" :y2="mountOf(tom).y2" />
+          <line class="tube-shine" :x1="mountOf(tom).x1" :y1="mountOf(tom).y1" :x2="mountOf(tom).x2" :y2="mountOf(tom).y2" />
+        </template>
+      </g>
+
+      <KitKick v-for="kick in layout.kicks" :key="kick.id" :place="kick" :name="nameOf(kick.id)" :light="pieces[kick.id]" />
+      <KitDrum v-for="tom in layout.rackToms" :key="tom.id" :place="tom" kind="rack" :name="nameOf(tom.id)" :light="pieces[tom.id]" />
+
+      <g v-if="cowbell" class="piece" data-piece="cowbell" :data-lit="pieces.cowbell.lit" :data-state="pieces.cowbell.state">
+        <title>{{ nameOf('cowbell') }}</title>
+        <line class="tube thin" :x1="cowbell.clamp.x" :y1="cowbell.clamp.y" :x2="cowbell.x" :y2="cowbell.y - 24" />
+        <line class="tube-shine thin" :x1="cowbell.clamp.x" :y1="cowbell.clamp.y" :x2="cowbell.x" :y2="cowbell.y - 24" />
+        <path class="cowbell" :d="cowbell.body" />
+        <path class="cowbell-streak" :d="cowbell.streak" />
+        <ellipse class="cowbell-mouth" :cx="cowbell.x" :cy="cowbell.y + 12" rx="20" ry="5.5" />
+        <path class="glow" :class="{ active: lit('cowbell') }" :d="cowbell.body" />
+        <ellipse class="glow-ring" :class="{ active: lit('cowbell') }" :cx="cowbell.x" :cy="cowbell.y + 12" rx="21" ry="6" />
+      </g>
+
+      <KitDrum v-for="tom in layout.floorToms" :key="tom.id" :place="tom" kind="floor" :name="nameOf(tom.id)" :light="pieces[tom.id]" />
+      <KitDrum :place="layout.snare" kind="snare" :name="nameOf('snare')" :light="pieces.snare" />
+      <KitCymbal v-for="cymbal in cymbals" :key="cymbal.id" :place="cymbal" :name="nameOf(cymbal.id)" :light="pieces[cymbal.id]" />
+
+      <!-- The hi-hat stands nearer the drummer than the cymbals on their stands, so it is drawn over them. -->
+      <KitHiHat :place="layout.hihat" :name="nameOf('hihat')" :light="pieces.hihat" :crowded="layout.tambourine !== null" />
+
+      <g
+        v-if="layout.tambourine"
+        class="piece"
+        data-piece="tambourine"
+        :data-lit="pieces.tambourine.lit"
+        :data-state="pieces.tambourine.state"
+      >
+        <title>{{ nameOf('tambourine') }}</title>
+        <ellipse class="tambourine-frame" :cx="layout.tambourine.x" :cy="layout.tambourine.y" rx="34" ry="10" />
+        <ellipse class="tambourine-edge" :cx="layout.tambourine.x" :cy="layout.tambourine.y - 2.5" rx="34" ry="10" />
+        <ellipse v-for="jingle in jingles" :key="jingle.x" class="jingle" :cx="jingle.x" :cy="jingle.y" rx="5.5" ry="3" />
+        <ellipse class="glow-ring" :class="{ active: lit('tambourine') }" :cx="layout.tambourine.x" :cy="layout.tambourine.y - 1" rx="34" ry="10" />
+        <ellipse class="glow" :class="{ active: lit('tambourine') }" :cx="layout.tambourine.x" :cy="layout.tambourine.y - 1" rx="27" ry="6" />
       </g>
     </svg>
 
@@ -155,11 +196,10 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
       <ul class="kit-other-list">
         <li
           v-for="other in others"
-          :key="other.key"
+          :key="other.name"
           class="kit-other-item"
           data-testid="kit-other-item"
           :data-lit="other.lit"
-          :data-key="other.key"
         >
           {{ other.name }}
         </li>
@@ -170,7 +210,7 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 
 <style>
 .kit-panel {
-  /* A hit lights red: the kit is drawn in greys and golds, and red differs from all of them in hue,
+  /* A hit lights red: the kit is drawn in blues, greys and golds, and red differs from all of them in hue,
      where an amber or yellow light sits close to the gold cymbals. White text on --lit is 5:1;
      the labels drawn on the page background use the lighter --lit-text to keep 4.5:1 there. */
   --lit: #e00024;
@@ -187,49 +227,263 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 
 .kit {
   width: 100%;
-  /* Never taller than the share of the window set by --kit-height. */
-  max-width: calc(var(--kit-height, 40vh) * 900 / 456);
-  aspect-ratio: 900 / 456;
+  /* Never taller than the share of the window set by --kit-height. A kit with more pieces than the
+     standard one is wider for its height, so it takes more of the window's width at that height. */
+  max-width: calc(var(--kit-height, 40vh) * var(--kit-aspect));
+  aspect-ratio: var(--kit-aspect);
   overflow: visible;
 }
 
-.kit .stand line {
-  stroke: #4a505c;
-  stroke-width: 5;
+.kit .floor-shadow {
+  fill: url(#kit-shadow);
+}
+
+/* Chrome tubing: a dark tube with a line of light down it. */
+.kit .tube {
+  stroke: #3b4250;
+  stroke-width: 7;
   stroke-linecap: round;
 }
 
-.kit .shell {
-  fill: #323946;
-  stroke: #1d2026;
+.kit .tube.thin {
+  stroke-width: 5;
+}
+
+.kit .tube-shine {
+  stroke: #c3cad6;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.kit .tube-shine.thin {
+  stroke-width: 1.6;
+}
+
+.kit .rod {
+  stroke: #aab2bf;
+  stroke-width: 2.4;
+}
+
+.kit .chain {
+  stroke: #8a93a3;
+  stroke-width: 2;
+  stroke-dasharray: 2 2;
+}
+
+.kit .rubber {
+  fill: #1b1e24;
+  stroke: #3b4250;
+  stroke-width: 1;
+}
+
+.kit .shell.wrap {
+  fill: url(#kit-wrap);
+}
+
+.kit .shell.steel {
+  fill: url(#kit-steel);
+}
+
+/* The underside of a shell falls into shadow. */
+.kit .shell-shade {
+  fill: #000;
+  opacity: 0.2;
+}
+
+.kit .shell-bead {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.55;
   stroke-width: 2;
 }
 
-.kit .rim,
+.kit .shell-far-hoop {
+  fill: none;
+  stroke: #071226;
+  stroke-opacity: 0.55;
+  stroke-width: 3;
+}
+
+.kit .hoop,
+.kit .lug,
 .kit .pedal {
-  fill: #5a6272;
-  stroke: #808999;
-  stroke-width: 2;
+  fill: url(#kit-chrome);
+  stroke: #2c313b;
+  stroke-width: 0.8;
 }
 
-.kit .head {
-  fill: #9097a3;
+.kit .rim {
+  fill: url(#kit-rim);
+  stroke: #2c313b;
+  stroke-width: 0.8;
+}
+
+.kit .tension-rod {
+  stroke: #b6bdc9;
+  stroke-width: 1.3;
+}
+
+.kit .head,
+.kit .beater {
+  fill: url(#kit-head);
+}
+
+.kit .beater {
+  fill: url(#kit-felt);
+  stroke: #8d8a82;
+  stroke-width: 0.8;
+}
+
+.kit .head-collar {
+  fill: none;
+  stroke: #8d8a82;
+  stroke-opacity: 0.3;
+  stroke-width: 1.2;
+}
+
+.kit .head-patch {
+  fill: #d6d3ca;
+  stroke: #8d8a82;
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.kit .kick-hoop {
+  fill: #0d1f3f;
+  stroke: #071226;
+  stroke-width: 1;
+}
+
+.kit .kick-inlay {
+  fill: none;
+  stroke: #4c8ade;
+  stroke-width: 2.4;
+}
+
+.kit .pedal-base {
+  fill: #20242c;
+  stroke: #3b4250;
+  stroke-width: 1;
+}
+
+.kit .pedal-groove {
+  stroke: #4a5260;
+  stroke-width: 1.6;
+}
+
+.kit .pedal-heel {
+  fill: #2a2f39;
+  stroke: #4a5260;
+  stroke-width: 1;
+}
+
+.kit .cymbal-edge {
+  fill: #6b5218;
 }
 
 .kit .cymbal {
-  fill: #8f7a3f;
-  stroke: #c9b06a;
-  stroke-width: 2.5;
+  fill: url(#kit-bronze);
+  stroke: #ecd894;
+  stroke-width: 0.9;
+}
+
+.kit .cymbal.under {
+  fill: #93772f;
+  stroke: #b8953e;
+}
+
+.kit .cymbal-shine {
+  fill: #fff6d8;
+  opacity: 0.22;
+}
+
+.kit .cymbal-shine.bright {
+  opacity: 0.34;
+}
+
+.kit .cymbal-shade {
+  fill: #4a3508;
+  opacity: 0.16;
 }
 
 .kit .cymbal-ring {
   fill: none;
-  stroke: #a98f47;
-  stroke-width: 2;
+  stroke: #6b5218;
+  stroke-opacity: 0.42;
+  stroke-width: 1;
 }
 
 .kit .cymbal-bell {
-  fill: #c9b06a;
+  fill: url(#kit-bell);
+  stroke: #8d6f25;
+  stroke-width: 0.6;
+}
+
+.kit .bell-shadow {
+  fill: #5a430f;
+  opacity: 0.32;
+}
+
+.kit .bell-shine {
+  fill: #fffbe8;
+  opacity: 0.7;
+}
+
+.kit .china-flange {
+  fill: none;
+  stroke: #f2dfa0;
+  stroke-opacity: 0.7;
+  stroke-width: 3;
+}
+
+.kit .china-hollow {
+  fill: #5a430f;
+}
+
+.kit .felt {
+  fill: #23262d;
+}
+
+.kit .wing-nut {
+  stroke: #c3cad6;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.kit .cowbell {
+  fill: url(#kit-steel);
+  stroke: #2c313b;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.kit .cowbell-streak {
+  fill: #fff;
+  opacity: 0.3;
+}
+
+.kit .cowbell-mouth {
+  fill: #15181d;
+  stroke: #aeb6c3;
+  stroke-width: 1.4;
+}
+
+.kit .tambourine-frame {
+  fill: none;
+  stroke: #15181d;
+  stroke-width: 9;
+}
+
+.kit .tambourine-edge {
+  fill: none;
+  stroke: #4a5260;
+  stroke-width: 2;
+}
+
+.kit .jingle {
+  fill: url(#kit-bell);
+  stroke: #8d6f25;
+  stroke-width: 0.6;
 }
 
 /* Overlays drawn over each piece; they are clear until the piece is hit. */
@@ -242,8 +496,10 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
   transition: opacity 300ms ease-out;
 }
 
+/* A little of the piece shows through its light, so a lit cymbal keeps its bell and its shine. */
 .kit .glow {
   fill: var(--lit);
+  fill-opacity: 0.86;
 }
 
 .kit .hat-top {
@@ -252,6 +508,10 @@ function shellPath(drum: { cx: number; cy: number; rx: number; ry: number; depth
 
 .kit .hat-top.lifted {
   transform: translateY(-26px);
+}
+
+.kit .hat-top.half {
+  transform: translateY(-11px);
 }
 
 .kit .glow-ring,

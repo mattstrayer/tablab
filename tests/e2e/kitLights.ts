@@ -54,7 +54,7 @@ export async function watchKitLights(page: Page): Promise<void> {
     new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         if (mutation.type === 'attributes') consider(mutation.target as HTMLElement);
-        // An entry on the "other" strip is added already lit, so no attribute changes on it.
+        // A sound the track's written notes did not name is added to the "other" strip already lit, so no attribute changes on it.
         for (const added of mutation.addedNodes) {
           if (added instanceof HTMLElement) added.querySelectorAll<HTMLElement>('[data-lit]').forEach(consider);
           if (added instanceof HTMLElement) consider(added);
@@ -74,11 +74,24 @@ export const lookOf = (page: Page, name: string) => page.evaluate((key) => windo
 
 export const litLooks = (page: Page) => page.evaluate(() => [...window.__kitLit.seen.values()]);
 
-/** Every fill and stroke the kit is drawn in while nothing is lit. */
+/**
+ * Every colour the kit is drawn in while nothing is lit: the fill and stroke of each shape that is
+ * not a light, and each stop of a gradient a shape is painted with.
+ */
 export const unlitKitPaints = (page: Page) =>
   page.evaluate(() => {
-    const strokes = [...document.querySelectorAll('.kit .stand line')].map((line) => getComputedStyle(line).stroke);
-    const shapes = [...document.querySelectorAll('.kit .shell, .kit .rim, .kit .head, .kit .cymbal, .kit .cymbal-ring, .kit .cymbal-bell, .kit .pedal')];
-    const paints = shapes.flatMap((shape) => [getComputedStyle(shape).fill, getComputedStyle(shape).stroke]);
-    return [...new Set([...strokes, ...paints])].filter((paint) => paint !== 'none');
+    const shapes = [...document.querySelectorAll('.kit :is(path, ellipse, circle, rect, line, polygon)')].filter(
+      (shape) => !shape.matches('.glow, .glow-ring, .glow-stick'),
+    );
+    const coloursOf = (paint: string): string[] => {
+      const gradient = paint.match(/^url\("?[^#)]*#([^")]+)"?\)/)?.[1];
+      if (!gradient) return [paint];
+      return [...document.querySelectorAll(`#${gradient} stop`)].map((stop) => getComputedStyle(stop).stopColor);
+    };
+    const paints = shapes.flatMap((shape) => {
+      const style = getComputedStyle(shape);
+      // A line has no inside to fill.
+      return shape.tagName === 'line' ? [style.stroke] : [style.fill, style.stroke];
+    });
+    return [...new Set(paints.flatMap(coloursOf))].filter((paint) => paint !== 'none');
   });

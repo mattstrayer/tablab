@@ -7,9 +7,6 @@ import { DEFAULT_STATE, PIECE_IDS, type KitLight, type PieceId, type PieceState 
  */
 export const LIT_HOLD_MS = 180;
 
-// Few enough to stay one line on a phone; a track rarely uses more than a handful of these.
-const MAX_OTHER_ENTRIES = 6;
-
 export interface PieceLight {
   lit: boolean;
   /** The way the piece was last struck; kept while the glow fades out. */
@@ -17,7 +14,6 @@ export interface PieceLight {
 }
 
 export interface OtherLight {
-  key: number;
   name: string;
   lit: boolean;
 }
@@ -27,8 +23,11 @@ export interface KitLights {
   others: Ref<OtherLight[]>;
   /** Lights what the drum hits being heard light. */
   hit(lights: readonly KitLight[]): void;
-  /** Turns every light off and forgets the "other" entries, for the track that follows. */
-  reset(): void;
+  /**
+   * Turns every light off, for the track that follows, and lists the sounds that track plays which
+   * the kit has no piece for, so each has its place on the "other" strip before it is first heard.
+   */
+  reset(others?: readonly string[]): void;
   dispose(): void;
 }
 
@@ -59,14 +58,11 @@ export function createKitLights(): KitLights {
       holdThenFade(entry.piece, () => (target.lit = false));
       return;
     }
-    if (!others.value.some((other) => other.key === entry.key)) {
-      others.value.push({ key: entry.key, name: entry.name, lit: false });
-      if (others.value.length > MAX_OTHER_ENTRIES) others.value.shift();
-    }
+    if (!others.value.some((other) => other.name === entry.name)) others.value.push({ name: entry.name, lit: false });
     // Found through the ref so the write goes through Vue's tracking, not the plain pushed object.
-    const shown = others.value.find((other) => other.key === entry.key)!;
+    const shown = others.value.find((other) => other.name === entry.name)!;
     shown.lit = true;
-    holdThenFade(`other:${entry.key}`, () => (shown.lit = false));
+    holdThenFade(`other:${entry.name}`, () => (shown.lit = false));
   }
 
   function clearTimers(): void {
@@ -80,13 +76,13 @@ export function createKitLights(): KitLights {
     hit(lights) {
       for (const entry of lights) light(entry);
     },
-    reset() {
+    reset(names = []) {
       clearTimers();
       for (const id of PIECE_IDS) {
         pieces[id].lit = false;
         pieces[id].state = DEFAULT_STATE[id];
       }
-      others.value = [];
+      others.value = names.map((name) => ({ name, lit: false }));
     },
     dispose: clearTimers,
   };

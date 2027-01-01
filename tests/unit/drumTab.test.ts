@@ -75,22 +75,24 @@ describe('the drum tab of the demo groove', () => {
 describe("the drum tab of alphaTab's Drums.gp5 sample", () => {
   const score = loadFixture('Drums.gp5');
   const tab = tabOf(score);
-  // The General MIDI keys the file plays, by the line drum tabs give them.
+  // The General MIDI keys the file plays, by the line drum tabs give them. The file plays two rack
+  // toms (47 and 45) and two floor toms (43 and 41), numbered high to low as its drummer counts them.
   const LINE_OF_KEY: Record<number, string> = {
     35: 'BD',
     38: 'SD',
-    41: 'FT',
-    43: 'FT',
-    45: 'T3',
+    41: 'F2',
+    43: 'F1',
+    45: 'T2',
     46: 'HH',
-    47: 'T2',
+    47: 'T1',
     49: 'C1',
     52: 'CH',
     57: 'C2',
   };
 
-  it('tells its two crashes apart and lists the lines in drum tab order', () => {
-    expect(tab.lines.map((line) => line.code)).toEqual(['CH', 'C1', 'C2', 'HH', 'SD', 'T2', 'T3', 'FT', 'BD']);
+  // Asked for: more toms for larger kits, so each floor tom has a line of its own.
+  it('tells its two crashes and its two floor toms apart and lists the lines in drum tab order', () => {
+    expect(tab.lines.map((line) => line.code)).toEqual(['CH', 'C1', 'C2', 'HH', 'SD', 'T1', 'T2', 'F1', 'F2', 'BD']);
   });
 
   it('has every hit the player sounds, in its bar, at its tick, on its line, and nothing else', () => {
@@ -168,10 +170,11 @@ describe('a crash tied over the bar line', () => {
 describe('the drum tab of the Kitlight Ride Cymbal 2 sample', () => {
   const tab = tabOf(loadFixture('ride-cymbal-2-groove.gp'));
 
-  it('writes its bell b and its middle, edge and choke x', () => {
+  // Asked for: full coverage of tab notation, so a choked cymbal is written # as drum tabs write it.
+  it('writes its bell b, its middle and edge x and its choke #', () => {
     // Written in the sample: bar 1 middle x5, bell, middle, edge and bar 2 bell, middle x5, a quarter-note choke.
     expect(typed(tab, 0, 480)).toEqual(['RD xxxxxbxx', 'SD --o---o-', 'BD o---o---']);
-    expect(typed(tab, 1, 480)).toEqual(['RD bxxxxxx-', 'SD --o---o-', 'BD o---o---']);
+    expect(typed(tab, 1, 480)).toEqual(['RD bxxxxx#-', 'SD --o---o-', 'BD o---o---']);
   });
 });
 
@@ -179,9 +182,79 @@ describe('the drum tab of the Kitlight Ride Cymbal 2 sample', () => {
 describe("the drum tab of alphaTab's Percussion.gp sample", () => {
   const score = loadFixture('Percussion.gp');
 
-  it('gives the cowbell of its third track a line named for it', () => {
+  it('gives the cabasa of its first track a line named for it', () => {
+    const tab = tabOf(score, 0);
+    expect(tab.lines).toEqual([{ id: 'other:Cabasa', code: 'Cabasa', name: 'Cabasa' }]);
+    expect(tab.bars.flatMap((bar) => bar.columns.flatMap((column) => column.hits))).toHaveLength(4);
+  });
+
+  // Asked for: full coverage of what a tab can name. Both maracas play key 70 and each has its line.
+  it('gives each maraca of its second track a line of its own', () => {
+    expect(tabOf(score, 1).lines.map((line) => line.code)).toEqual(['Left maraca', 'Right maraca']);
+  });
+
+  // Asked for: other pieces a larger kit holds. The cowbell is a piece of the kit, so its line has a short name.
+  it('gives the cowbell of its third track the line of the kit\'s cowbell', () => {
     const tab = tabOf(score, 2);
-    expect(tab.lines).toEqual([{ id: 'other:56', code: 'Cowbell', name: 'Cowbell' }]);
+    expect(tab.lines).toEqual([{ id: 'cowbell', code: 'CB', name: 'Cowbell' }]);
     expect(tab.bars.flatMap((bar) => bar.columns.flatMap((column) => column.hits))).toHaveLength(6);
+  });
+});
+
+// Asked for: larger kits, with full coverage of tab notation. The big kit sample plays two kicks,
+// six toms, two crashes, splash, china, both rides, cowbell and tambourine, with every stroke the
+// kit tells apart, and a bar of hand percussion.
+describe('the drum tab of the Kitlight big kit sample', () => {
+  const tab = tabOf(loadFixture('big-kit.gp'));
+  /** The lines of a bar that have a hit in it. */
+  const played = (barIndex: number, slotTicks: number) => typed(tab, barIndex, slotTicks).filter((line) => /[^-]/.test(line.slice(line.lastIndexOf(' ') + 1)));
+
+  it('has a line for each piece, numbered within its kind, then one for each sound the kit has no piece for', () => {
+    expect(tab.lines.map((line) => line.code)).toEqual([
+      ...['CH', 'SP', 'C1', 'C2', 'R1', 'R2', 'HH', 'TB', 'CB', 'SD', 'T1', 'T2', 'T3', 'T4', 'F1', 'F2', 'B1', 'B2', 'HF'],
+      ...['Cabasa', 'Claves', 'Hand clap', 'High conga', 'High wood block', 'Low conga', 'Triangle', 'Vibraslap'],
+    ]);
+  });
+
+  it('writes a half-open hi-hat ø and a rim shot @, with the second kick on its own line', () => {
+    expect(played(0, 480)).toEqual(['C1 x-------', 'HH -xxøxxo-', 'SD --o---@-', 'B1 o--o-o--', 'B2 -o--o---', 'HF -------x']);
+  });
+
+  it('writes each stroke of the two rides on its own line, a choke #', () => {
+    expect(played(1, 480)).toEqual(['R1 xxbxxxb#', 'SD --x---o-', 'B1 o---o---', 'B2 -----o--']);
+    expect(played(2, 480)).toEqual(['R2 x-b-x-x#', 'TB ---x----', 'CB -x---x--', 'SD --o---o-', 'B1 o---o---']);
+  });
+
+  it('gives each of the six toms its own line in a roll down the kit', () => {
+    expect(played(3, 240)).toEqual([
+      'CH --------------x-',
+      'SP ------------x---',
+      'T1 oo--------------',
+      'T2 --oo------------',
+      'T3 ----oo----------',
+      'T4 ------oo--------',
+      'F1 --------oo------',
+      'F2 ----------oo----',
+      'B1 ------------o---',
+      'B2 --------------o-',
+    ]);
+  });
+
+  it('writes a choked crash, splash and china # after each is struck', () => {
+    expect(played(4, 960)).toEqual(['C1 --x#', 'C2 x#--', 'B1 o---', 'B2 --o-']);
+    expect(played(5, 960)).toEqual(['CH --x#', 'SP x#--', 'B1 o---', 'B2 --o-']);
+  });
+
+  it('writes each sound the kit has no piece for on the line named for it', () => {
+    expect(played(6, 480)).toEqual([
+      'Cabasa x-------',
+      'Claves ---x----',
+      'Hand clap -x------',
+      'High conga ----x---',
+      'High wood block -------x',
+      'Low conga -----x--',
+      'Triangle --x-----',
+      'Vibraslap ------x-',
+    ]);
   });
 });

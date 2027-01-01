@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { createKitLights } from '../kit/kitLights';
+import { STANDARD_KIT, type KitPlan } from '../kit/kitPlan';
 import type { AudioOutput, KitlightEngine, SoundState } from './engine';
 import type { KitSoundId } from './kitSounds';
 import type { TrackChoice } from './tracks';
@@ -28,6 +29,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const loadedKitSound = ref<KitSoundId | null>(null);
   const message = ref<string | null>(null);
   const kitVisible = ref(false);
+  const kitPlan = shallowRef<KitPlan>(STANDARD_KIT);
   const hasDrums = ref(false);
   const hasBand = ref(false);
   const kit = createKitLights();
@@ -68,9 +70,10 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
       onBar: practice.onBar,
       onLoopRange: practice.onLoopRange,
       onTrackSelected: (index) => (selectedTrack.value = index),
-      onKitTrack(shown) {
-        kitVisible.value = shown;
-        kit.reset();
+      onKitTrack(plan) {
+        kitVisible.value = plan !== null;
+        if (plan) kitPlan.value = plan;
+        kit.reset(plan?.others);
       },
       onDrumTab: (tab) => (drumTab.value = tab),
       onTabCursor: (cursor) => (tabCursor.value = cursor),
@@ -121,6 +124,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     message,
     kit,
     kitVisible,
+    kitPlan,
     drumTab,
     tabCursor,
     practice,
