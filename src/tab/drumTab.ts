@@ -23,15 +23,24 @@ export interface TabLine {
 
 /**
  * The marks drum tabs use: x a cymbal or closed hi-hat (also a cross-stick on the snare line),
- * o a drum or an open hi-hat, ø a half-open hi-hat, capitals an accent, g a ghost note, f a flam,
- * d a drag, r a roll, z a buzz roll, b a ride's bell, # a choked cymbal and @ a rim shot.
+ * o a drum or an open hi-hat, ø a half-open hi-hat, g a ghost note, f a flam, d a drag, r a roll,
+ * z a buzz roll, b a ride's bell, # a choked cymbal and @ a rim shot. An accented stroke is written
+ * in capitals; # and @ have none, so their accent is written before them (see `TabLead`).
  */
-export type TabMark = 'x' | 'X' | 'o' | 'O' | 'ø' | 'g' | 'f' | 'd' | 'r' | 'z' | 'b' | 'B' | '#' | '@';
+export type TabMark = 'x' | 'X' | 'o' | 'O' | 'ø' | 'Ø' | 'g' | 'G' | 'f' | 'F' | 'd' | 'D' | 'r' | 'R' | 'z' | 'Z' | 'b' | 'B' | '#' | '@';
+
+/**
+ * What the tab writes small just before a mark. f or d: one grace note, or more, before a stroke that
+ * is not a plain drum hit, which keeps its own mark; a plain drum hit becomes the flam f or drag d itself.
+ * >: the accent sign, for an accented stroke whose mark has no capital. Both, grace first, as they are played.
+ */
+export type TabLead = '' | 'f' | 'd' | '>' | 'f>' | 'd>';
 
 export interface TabHit {
   /** Index into `DrumTab.lines`. */
   line: number;
   mark: TabMark;
+  lead: TabLead;
 }
 
 /** The hits that start together, `tick` MIDI ticks after the start of their bar. */
@@ -131,28 +140,57 @@ export interface MasterBarForTab {
 interface Stroke {
   lineId: string;
   mark: TabMark;
+  lead: TabLead;
   /** The name of a sound the kit has no piece for. */
   otherName?: string;
 }
 
-const DRUM_MARKS: ReadonlySet<TabMark> = new Set(['o', 'O', 'g']);
+/** How a note is struck, before the grace notes ahead of it and the roll on its stem are counted. */
+interface StrokeOfNote {
+  lineId: string;
+  /** The mark of the stroke unaccented. */
+  mark: TabMark;
+  accented: boolean;
+  /** A drum struck plainly or as a ghost note, which a grace note turns into a flam or a drag. */
+  drumHit: boolean;
+  otherName?: string;
+}
 
 /** Where a note goes in the tab and the mark it gets, from the same light the kit shows when it is heard. */
-function strokeOf(note: NoteLike, fileNames: ReadonlyMap<number, string>, oneRide: boolean): Stroke {
+function strokeOfNote(note: NoteLike, fileNames: ReadonlyMap<number, string>, oneRide: boolean): StrokeOfNote {
   const light = lightOfNote(note, fileNames, oneRide);
-  const accent = note.accentuated === model.AccentuationType.Normal || note.accentuated === model.AccentuationType.Heavy;
-  if (light.kind === 'other') return { lineId: `other:${light.name}`, mark: accent ? 'X' : 'x', otherName: light.name };
+  const accented = note.accentuated === model.AccentuationType.Normal || note.accentuated === model.AccentuationType.Heavy;
+  const stroke = (lineId: string, mark: TabMark, drumHit = false) => ({ lineId, mark, accented, drumHit });
+  if (light.kind === 'other') return { ...stroke(`other:${light.name}`, 'x'), otherName: light.name };
   const { piece, state } = light;
-  if (state === 'pedal') return { lineId: PEDAL_LINE, mark: 'x' };
-  if (state === 'crossStick') return { lineId: piece, mark: 'x' };
-  if (state === 'rimShot') return { lineId: piece, mark: '@' };
-  if (state === 'choke') return { lineId: piece, mark: '#' };
-  if (state === 'bell') return { lineId: piece, mark: accent ? 'B' : 'b' };
-  if (state === 'open') return { lineId: piece, mark: accent ? 'O' : 'o' };
-  if (state === 'half') return { lineId: piece, mark: 'ø' };
-  if (METAL.has(piece)) return { lineId: piece, mark: accent ? 'X' : 'x' };
-  if (note.isGhost) return { lineId: piece, mark: 'g' };
-  return { lineId: piece, mark: accent ? 'O' : 'o' };
+  if (state === 'pedal') return stroke(PEDAL_LINE, 'x');
+  if (state === 'crossStick') return stroke(piece, 'x');
+  if (state === 'rimShot') return stroke(piece, '@');
+  if (state === 'choke') return stroke(piece, '#');
+  if (state === 'bell') return stroke(piece, 'b');
+  if (state === 'open') return stroke(piece, 'o');
+  if (state === 'half') return stroke(piece, 'ø');
+  if (METAL.has(piece)) return stroke(piece, 'x');
+  return stroke(piece, note.isGhost ? 'g' : 'o', true);
+}
+
+/**
+ * The mark of a stroke with `graceNotes` grace notes before it and `roll` on its stem. A roll takes the
+ * place of the stroke's mark, and grace notes take the place of a plain drum hit's; grace notes before
+ * any other stroke are written before its mark, which stays.
+ */
+function markStroke(stroke: StrokeOfNote, graceNotes: number, roll: model.TremoloPickingStyle | undefined): Stroke {
+  const grace = graceNotes === 0 ? '' : graceNotes === 1 ? 'f' : 'd';
+  let mark = stroke.mark;
+  let lead: TabLead = grace;
+  if (roll !== undefined) mark = roll === model.TremoloPickingStyle.BuzzRoll ? 'z' : 'r';
+  else if (grace && stroke.drumHit) [mark, lead] = [grace, ''];
+  if (stroke.accented) {
+    const capital = mark.toUpperCase() as TabMark;
+    if (capital !== mark) mark = capital;
+    else lead = `${grace}>`;
+  }
+  return { lineId: stroke.lineId, mark, lead, otherName: stroke.otherName };
 }
 
 /**
@@ -174,7 +212,7 @@ export function drumTabOf(
     const strokes = new Map<number, Stroke[]>();
     for (const staff of staves) {
       for (const voice of staff.bars[masterBar.index]?.voices ?? []) {
-        // Grace notes are drawn on the hit they lead into, one as a flam and more as a drag, not as
+        // Grace notes are written on the stroke they lead into, one as a flam and more as a drag, not as
         // columns of their own.
         const graceNotes = new Map<string, number>();
         for (const beat of voice.beats) {
@@ -182,14 +220,12 @@ export function drumTabOf(
           for (const note of beat.notes) {
             // A tied drum note does not sound again, and a note with no velocity is never played.
             if (note.isTieDestination || note.playbackVelocity === 0) continue;
-            const stroke = strokeOf(note, fileNames, oneRide);
+            const ofNote = strokeOfNote(note, fileNames, oneRide);
             if (isGrace) {
-              graceNotes.set(stroke.lineId, (graceNotes.get(stroke.lineId) ?? 0) + 1);
+              graceNotes.set(ofNote.lineId, (graceNotes.get(ofNote.lineId) ?? 0) + 1);
               continue;
             }
-            const leading = graceNotes.get(stroke.lineId) ?? 0;
-            if (beat.tremoloPicking) stroke.mark = beat.tremoloPicking.style === model.TremoloPickingStyle.BuzzRoll ? 'z' : 'r';
-            else if (leading > 0 && DRUM_MARKS.has(stroke.mark)) stroke.mark = leading > 1 ? 'd' : 'f';
+            const stroke = markStroke(ofNote, graceNotes.get(ofNote.lineId) ?? 0, beat.tremoloPicking?.style);
             used.add(stroke.lineId);
             if (stroke.otherName) otherNames.set(stroke.lineId, stroke.otherName);
             const atTick = strokes.get(beat.playbackStart) ?? [];
@@ -219,7 +255,7 @@ export function drumTabOf(
       .map(([tick, strokes]) => ({
         tick,
         hits: strokes
-          .map((stroke) => ({ line: lineIndex.get(stroke.lineId)!, mark: stroke.mark }))
+          .map((stroke) => ({ line: lineIndex.get(stroke.lineId)!, mark: stroke.mark, lead: stroke.lead }))
           .sort((a, b) => a.line - b.line),
       }));
     return {

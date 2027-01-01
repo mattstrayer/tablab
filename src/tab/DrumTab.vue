@@ -98,10 +98,15 @@ const layout = computed(() =>
   layoutTab(props.tab, boxHeight.value > 0 ? tabSizesFor(boxHeight.value, props.tab.lines.length) : TAB_SIZES),
 );
 // Letters shrink with short rows so neighbouring lines never touch.
+const markSize = computed(() => Math.min(14, layout.value.sizes.row - 3));
+const leadSize = computed(() => Math.max(9, Math.round(markSize.value * 0.8)));
 const fontSizes = computed(() => ({
-  '--tab-mark-size': `${Math.min(14, layout.value.sizes.row - 3)}px`,
+  '--tab-mark-size': `${markSize.value}px`,
+  '--tab-lead-size': `${leadSize.value}px`,
   '--tab-code-size': `${Math.min(12, layout.value.sizes.row - 2)}px`,
 }));
+// A lead ends just left of its mark, whose monospace letter is 0.6 of the font size wide.
+const leadX = (markX: number) => markX - markSize.value * 0.3 - 1;
 const labelWidth = computed(() => Math.max(34, ...props.tab.lines.map((line) => line.code.length * 8 + 14)));
 const x = (barIndex: number, tick: number) => xAt(layout.value, props.tab, barIndex, tick);
 const y = (line: number) => yOfLine(layout.value, line);
@@ -326,19 +331,31 @@ onBeforeUnmount(() => {
                   text-anchor="middle"
                 >{{ count.text }}</text>
                 <template v-for="column in bar.columns" :key="column.tick">
-                  <text
-                    v-for="hit in column.hits"
-                    :key="hit.line"
-                    class="tab-mark"
-                    data-testid="tab-mark"
-                    :data-bar="bar.index + 1"
-                    :data-tick="column.tick"
-                    :data-line="tab.lines[hit.line].id"
-                    :x="x(barIndex, column.tick)"
-                    :y="y(hit.line)"
-                    text-anchor="middle"
-                    dominant-baseline="central"
-                  >{{ hit.mark }}</text>
+                  <template v-for="hit in column.hits" :key="hit.line">
+                    <text
+                      v-if="hit.lead"
+                      class="tab-lead"
+                      data-testid="tab-lead"
+                      :data-bar="bar.index + 1"
+                      :data-tick="column.tick"
+                      :data-line="tab.lines[hit.line].id"
+                      :x="leadX(x(barIndex, column.tick))"
+                      :y="y(hit.line)"
+                      text-anchor="end"
+                      dominant-baseline="central"
+                    >{{ hit.lead }}</text>
+                    <text
+                      class="tab-mark"
+                      data-testid="tab-mark"
+                      :data-bar="bar.index + 1"
+                      :data-tick="column.tick"
+                      :data-line="tab.lines[hit.line].id"
+                      :x="x(barIndex, column.tick)"
+                      :y="y(hit.line)"
+                      text-anchor="middle"
+                      dominant-baseline="central"
+                    >{{ hit.mark }}</text>
+                  </template>
                 </template>
               </g>
               <line
@@ -371,17 +388,25 @@ onBeforeUnmount(() => {
 
           <svg class="drum-tab-lit" :width="layout.width + 12" :height="layout.height" aria-hidden="true">
             <template v-if="litColumn">
-              <text
-                v-for="hit in litColumn.hits"
-                :key="hit.line"
-                class="tab-mark lit"
-                data-testid="tab-lit-mark"
-                :data-line="tab.lines[hit.line].id"
-                :x="x(cursor.barIndex, litColumn.tick)"
-                :y="y(hit.line)"
-                text-anchor="middle"
-                dominant-baseline="central"
-              >{{ hit.mark }}</text>
+              <template v-for="hit in litColumn.hits" :key="hit.line">
+                <text
+                  v-if="hit.lead"
+                  class="tab-lead lit"
+                  :x="leadX(x(cursor.barIndex, litColumn.tick))"
+                  :y="y(hit.line)"
+                  text-anchor="end"
+                  dominant-baseline="central"
+                >{{ hit.lead }}</text>
+                <text
+                  class="tab-mark lit"
+                  data-testid="tab-lit-mark"
+                  :data-line="tab.lines[hit.line].id"
+                  :x="x(cursor.barIndex, litColumn.tick)"
+                  :y="y(hit.line)"
+                  text-anchor="middle"
+                  dominant-baseline="central"
+                >{{ hit.mark }}</text>
+              </template>
             </template>
           </svg>
         </div>
@@ -482,12 +507,18 @@ onBeforeUnmount(() => {
 }
 
 /* A letter on its line: a stroke the colour of the page cuts the line around it, as a written tab leaves a gap. */
-.tab-mark {
+.tab-mark,
+.tab-lead {
   fill: #111;
   stroke: #fbfaf7;
   stroke-width: 4px;
   paint-order: stroke;
   font: 700 var(--tab-mark-size, 14px) ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* The grace notes and accent sign written before a mark are smaller, so the mark stays the one read first. */
+.tab-lead {
+  font-size: var(--tab-lead-size, 11px);
 }
 
 /* The shade and cursor match alphaTab's in the notation beside it. Its lit-note blue reads at only 4.1:1 on
@@ -498,7 +529,8 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.tab-mark.lit {
+.tab-mark.lit,
+.tab-lead.lit {
   fill: #1d4ed8;
   stroke: #dde5f6;
 }

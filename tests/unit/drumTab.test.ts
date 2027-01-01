@@ -5,14 +5,17 @@ import { drumTabOf, type DrumTab } from '../../src/tab/drumTab';
 import { articulationNames } from '../../src/player/tracks';
 import { loadFixture, midiFileOf } from './fixtures';
 
-/** One bar of the tab as drummers type it, one character per `slotTicks`: `HH -x-x-x-x`. */
+/**
+ * One bar of the tab as drummers type it, one slot per `slotTicks`: `HH -x-x-x-x`. A slot holds a hit's
+ * mark after what is written small before it, if anything: `SD f>@`.
+ */
 function typed(tab: DrumTab, barIndex: number, slotTicks: number): string[] {
   const bar = tab.bars[barIndex];
   return tab.lines.map((line, lineIndex) => {
     const cells = Array.from({ length: bar.ticks / slotTicks }, () => '-');
     for (const column of bar.columns) {
       if (column.tick % slotTicks !== 0) throw new Error(`a hit at tick ${column.tick} falls between slots of ${slotTicks}`);
-      for (const hit of column.hits) if (hit.line === lineIndex) cells[column.tick / slotTicks] = hit.mark;
+      for (const hit of column.hits) if (hit.line === lineIndex) cells[column.tick / slotTicks] = `${hit.lead}${hit.mark}`;
     }
     return `${line.code} ${cells.join('')}`;
   });
@@ -283,6 +286,58 @@ describe('the drum tab of the Kitlight rudiments sample', () => {
   it('writes a roll on a cymbal r too', () => {
     // Bar 2: a crash rolled for a half note, then a half rest.
     expect(typed(tab, 1, 1920)).toEqual(['CC r-', 'SD --']);
+  });
+});
+
+// Task goal: the tab showed no accent on a rim shot, choke, half-open hi-hat, pedal, ghost note, flam, drag
+// or roll, and marked no grace note before a stroke other than a drum hit.
+describe('the drum tab of the Kitlight accents sample', () => {
+  const tab = tabOf(loadFixture('accents.gp'));
+
+  it('writes an accented half-open hi-hat, cross-stick, hi-hat pedal and ghost note in capitals, and > before an accented rim shot and choke', () => {
+    // Written in the sample, in eighth notes: an accented half-open hi-hat with the kick, an unaccented one, then
+    // an accented rim shot, cross-stick and pedal, a plain crash, its accented choke and an accented ghost note.
+    expect(typed(tab, 0, 480)).toEqual([
+      'CC -----x>#-',
+      'RD --------',
+      'HH Øø------',
+      'SD -->@X---G',
+      'BD o-------',
+      'HF ----X---',
+    ]);
+  });
+
+  it('writes an accented flam, drag and roll in capitals', () => {
+    // Bar 2, in quarter notes: an accented flam, drag and roll on the snare and an accented roll on the crash.
+    expect(typed(tab, 1, 960)).toEqual(['CC ---R', 'RD ----', 'HH ----', 'SD FDR-', 'BD ----', 'HF ----']);
+  });
+
+  it('writes grace notes before a rim shot, crash, open hi-hat and ride bell as f or d before the stroke they lead into', () => {
+    // Bar 3: one grace note before a rim shot and before a crash, two before an open hi-hat, one before a ride bell.
+    expect(typed(tab, 2, 960)).toEqual(['CC -fx--', 'RD ---fb', 'HH --do-', 'SD f@---', 'BD ----', 'HF ----']);
+  });
+
+  it('writes a grace note before a roll, and a grace note and an accent before a rim shot, grace first', () => {
+    // Bar 4: a grace note before a roll, a grace note before an accented rim shot, an accented crash with the kick.
+    // The snare's first two slots are `fr` and `f>@`.
+    expect(typed(tab, 3, 960)).toEqual(['CC --X-', 'RD ----', 'HH ----', 'SD frf>@--', 'BD --o-', 'HF ----']);
+  });
+});
+
+// Task goal: the tab showed no accent on a roll. Guitar Pro 7 files keep no buzz roll, so this one is alphaTex.
+describe('an accented buzz roll', () => {
+  const tab = tabOf(
+    importer.ScoreLoader.loadAlphaTex(`
+\\track ("Drums" "dr")
+\\instrument percussion
+\\articulation defaults
+\\ts (4 4)
+:4 snarehit{ac tp (3 buzzroll)} snarehit{tp (3 buzzroll)} r r |
+`),
+  );
+
+  it('is written Z, and an unaccented one z', () => {
+    expect(typed(tab, 0, 960)).toEqual(['SD Zz--']);
   });
 });
 

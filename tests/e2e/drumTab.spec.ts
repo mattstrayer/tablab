@@ -39,6 +39,42 @@ async function open(page: Page, fixture: string): Promise<void> {
   await waitForSound(page);
 }
 
+// Task goal: the tab showed no accent on a rim shot or a choke, and no grace note before a stroke other than a drum hit.
+test('writes the accent sign and grace notes small, just before the mark they belong to, on its line', async ({ page }) => {
+  await open(page, 'accents.gp');
+  const drawn = (testId: string, bar: number, tick: number, line: string) =>
+    page.locator(`[data-testid="${testId}"][data-bar="${bar}"][data-tick="${tick}"][data-line="${line}"]`);
+  // The letters' own cells: a box of the element also takes in the stroke that cuts the line around it, by an
+  // amount that differs between browsers.
+  const lettersOf = (text: Locator) =>
+    text.evaluate((element) => {
+      const letters = element as SVGTextElement;
+      const [first, last] = [letters.getExtentOfChar(0), letters.getExtentOfChar(letters.getNumberOfChars() - 1)];
+      return { x: first.x, y: first.y, width: last.x + last.width - first.x, height: first.height };
+    });
+
+  // Bar 1: an accented rim shot on the "and" of beat 2 and an accented crash choke on beat 4. Bar 3: a grace note
+  // before the ride bell on beat 4. Bar 4: a grace note and an accent before the rim shot on beat 2.
+  for (const [bar, tick, line, lead, mark] of [
+    [1, 960, 'snare', '>', '@'],
+    [1, 2880, 'crash1', '>', '#'],
+    [3, 2880, 'ride', 'f', 'b'],
+    [4, 960, 'snare', 'f>', '@'],
+  ] as const) {
+    const where = `${line} at bar ${bar} tick ${tick}`;
+    await expect(drawn('tab-lead', bar, tick, line), where).toHaveText(lead);
+    await expect(drawn('tab-mark', bar, tick, line), where).toHaveText(mark);
+    const [before, after] = [await lettersOf(drawn('tab-lead', bar, tick, line)), await lettersOf(drawn('tab-mark', bar, tick, line))];
+    expect(before.x + before.width, `${where}: the lead ends before its mark starts`).toBeLessThanOrEqual(after.x + 0.5);
+    expect(after.x - (before.x + before.width), `${where}: and close to it`).toBeLessThan(4);
+    expect(before.height, `${where}: smaller than its mark`).toBeLessThan(after.height);
+    expect(Math.abs(before.y + before.height / 2 - (after.y + after.height / 2)), `${where}: on its line`).toBeLessThan(2);
+  }
+  // A plain drum hit's flam is the mark itself, with nothing before it.
+  await expect(drawn('tab-mark', 2, 0, 'snare')).toHaveText('F');
+  await expect(drawn('tab-lead', 2, 0, 'snare')).toHaveCount(0);
+});
+
 test('draws the demo groove as a drum tab beside the notation, a letter for every hit', async ({ page }) => {
   await page.goto('/');
   await expect(tab(page)).toBeVisible();

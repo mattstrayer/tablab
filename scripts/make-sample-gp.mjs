@@ -14,6 +14,8 @@
 //   rudiments.gp         a snare played plain, with a flam, with a drag and as a roll, then a roll on a crash
 //   shared-keys.gp       two strokes at once that alphaTab plays on one key: both maracas, the ride's bell with
 //                        the bell tree, a crash with the reverse cymbal
+//   accents.gp           accents on strokes other than a plain hit, and grace notes before strokes other than a
+//                        plain drum hit
 //   ride-groove-gp6.gpx  a Guitar Pro 6 file: a groove on its one ride that plays the middle, the edge and the bell
 import { writeFileSync } from 'node:fs';
 import { importer, exporter } from '@coderline/alphatab';
@@ -183,6 +185,28 @@ const SHARED_KEYS_TEX = `
 :4 (leftmaracahit rightmaracahit) leftmaracahit (ridebell belltreehit) (crashhighhit reversecymbalhit) |
 `;
 
+// Bar 1, in eighth notes: an accented half-open hi-hat, then an unaccented one, and an accented rim shot,
+// cross-stick, hi-hat pedal, crash choke and ghost note, with a plain crash before the choke. Bar 2, in
+// quarter notes: an accented flam, drag and roll on the snare and an accented roll on the crash. Bar 3:
+// one grace note before a rim shot and before a crash, two before an open hi-hat and one before a ride
+// bell. Bar 4: one grace note before a roll and before an accented rim shot, then an accented crash with
+// the kick.
+const ACCENTS_TEX = `
+\\title "Kitlight accents sample"
+\\subtitle "Written for Kitlight"
+\\tempo 100
+\\track ("Drums" "dr")
+\\instrument percussion
+\\staff {score}
+\\clef neutral
+\\articulation defaults
+\\ts (4 4)
+:8 (kickhit hihathalf{ac}) hihathalf snarerimshot{ac} snaresidestick{ac} pedalhihathit{ac} crashhighhit crashhighchoke{hac} snarehit{g ac} |
+:4 snarehit{gr} snarehit{ac} snarehit{gr} snarehit{gr} snarehit{ac} snarehit{ac tp 3} crashhighhit{ac tp 3} |
+snarehit{gr} snarerimshot crashhighhit{gr} crashhighhit hihatopen{gr} hihatopen{gr} hihatopen ridebell{gr} ridebell |
+snarehit{gr} snarehit{tp 3} snarehit{gr} snarerimshot{ac} (kickhit crashhighhit{ac}) r |
+`;
+
 // Guitar Pro 6 names a drum note by an element of its kit and the variation played on it.
 const KICK = [0, 0];
 const SNARE = [1, 0];
@@ -286,4 +310,5 @@ write('repeat-groove.gp', REPEAT_GROOVE_TEX);
 write('own-names-kit.gp', OWN_NAMES_KIT_TEX, OWN_NAMES);
 write('rudiments.gp', RUDIMENTS_TEX);
 write('shared-keys.gp', SHARED_KEYS_TEX);
+write('accents.gp', ACCENTS_TEX);
 writeBytes('ride-groove-gp6.gpx', gpxContainer('score.gpif', Buffer.from(gp6Score('Kitlight Guitar Pro 6 ride sample', GP6_RIDE_GROOVE), 'utf8')));
