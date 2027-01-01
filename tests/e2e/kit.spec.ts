@@ -198,6 +198,11 @@ test('draws each piece of the big kit sample under its name and lights the piece
   await expect(otherItems(page)).toHaveText(['Cabasa', 'Hand clap', 'Triangle', 'Claves', 'High conga', 'Low conga', 'Vibraslap', 'High wood block']);
   await expect(page.locator('[data-lit="true"]')).toHaveCount(0);
 
+  // The sample loops. It plays each of these strokes once a pass, and a page held up across two strokes of one
+  // piece draws only the later one: the half-open hi-hat has a closed one 300 ms behind it. A stroke missed that
+  // way comes round again.
+  await page.getByTestId('loop').click();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
   await startPlaying(page);
 
   // One of each kind the standard kit does not have, in the order the sample plays them: the second
