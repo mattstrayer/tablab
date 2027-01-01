@@ -9,9 +9,9 @@ import { expect, test } from '@playwright/test';
 test('the About page credits every part with its source and licence, and links each licence text', async ({ page }) => {
   await page.goto('/#about');
   const about = page.getByTestId('about');
-  await expect(about.getByRole('heading', { name: 'About Kitlight' })).toBeVisible();
+  await expect(about.getByRole('heading', { name: 'About Tablab' })).toBeVisible();
   await expect(about).toContainText('never uploaded');
-  await expect(about).toContainText('Kitlight is not affiliated with TabToolkit or Agile Partners.');
+  await expect(about).toContainText('Tablab is not affiliated with TabToolkit or Agile Partners.');
 
   await expect(about.getByRole('link', { name: 'github.com/CoderLine/alphaTab' })).toHaveAttribute(
     'href',

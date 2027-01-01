@@ -1,12 +1,12 @@
 /**
- * A four-bar rock groove written for Kitlight in alphaTex, ending on a tom fill.
+ * A four-bar rock groove written for Tablab in alphaTex, ending on a tom fill.
  * It is original to this app, so the app bundles no copyrighted song.
  */
-export const DEMO_GROOVE_NAME = 'Kitlight demo groove';
+export const DEMO_GROOVE_NAME = 'Tablab demo groove';
 
 export const DEMO_GROOVE_TEX = `
 \\title "${DEMO_GROOVE_NAME}"
-\\subtitle "Written for Kitlight"
+\\subtitle "Written for Tablab"
 \\tempo 92
 \\track ("Drums" "dr")
 \\instrument percussion

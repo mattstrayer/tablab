@@ -21,5 +21,5 @@ export async function readTabFile(file: Blob): Promise<Uint8Array> {
 }
 
 export function unreadableFileMessage(fileName: string): string {
-  return `Kitlight couldn't read “${fileName}”. Open ${SUPPORTED_FORMATS_TEXT}.`;
+  return `Tablab couldn't read “${fileName}”. Open ${SUPPORTED_FORMATS_TEXT}.`;
 }

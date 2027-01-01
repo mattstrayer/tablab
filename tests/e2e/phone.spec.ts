@@ -179,7 +179,7 @@ test('portrait: the top bar stays one row beside a long track name, with the fil
   await expect(page.getByTestId('track-picker')).toBeVisible();
 
   const boxes = await Promise.all(
-    [page.getByRole('heading', { name: 'Kitlight' }), page.getByRole('button', { name: 'Open tab file', exact: true }), page.getByTestId('file-name'), page.getByTestId('track-picker')].map(boxOf),
+    [page.getByRole('heading', { name: 'Tablab' }), page.getByRole('button', { name: 'Open tab file', exact: true }), page.getByTestId('file-name'), page.getByTestId('track-picker')].map(boxOf),
   );
   expect(rowCount(boxes), 'top bar rows').toBe(1);
   for (const box of boxes) expect(box.x + box.width).toBeLessThanOrEqual(393);
@@ -215,7 +215,7 @@ test('portrait: About in the More sheet opens the About page', async ({ page }) 
   await expect(about).toHaveCount(1);
   await about.tap();
 
-  const heading = page.getByTestId('about').getByRole('heading', { name: 'About Kitlight' });
+  const heading = page.getByTestId('about').getByRole('heading', { name: 'About Tablab' });
   await expect(heading).toBeInViewport();
   await expect(page.getByRole('link', { name: 'Back to the player' })).toBeInViewport();
 });
@@ -246,7 +246,7 @@ test('portrait: the top bar keeps the name, Open tab file, the file name and the
   await expect(page.getByTestId('file-name')).toHaveText(name);
   await expect(page.getByTestId('track-picker')).toHaveValue('1');
   for (const locator of [
-    page.getByRole('heading', { name: 'Kitlight' }),
+    page.getByRole('heading', { name: 'Tablab' }),
     page.getByRole('button', { name: 'Open tab file', exact: true }),
     page.getByTestId('file-name'),
     page.getByTestId('track-picker'),
@@ -381,7 +381,7 @@ for (const size of [
 
     const topbar = await boxOf(page.locator('.topbar'));
     const open = page.getByRole('button', { name: 'Open tab file', exact: true });
-    const inTopbar = [page.getByRole('heading', { name: 'Kitlight' }), open, page.getByTestId('file-name'), page.getByTestId('track-picker')];
+    const inTopbar = [page.getByRole('heading', { name: 'Tablab' }), open, page.getByTestId('file-name'), page.getByTestId('track-picker')];
     const topBoxes = await Promise.all(inTopbar.map(boxOf));
     for (const box of topBoxes) {
       expect(box.x + box.width, 'inside the window').toBeLessThanOrEqual(size.width);

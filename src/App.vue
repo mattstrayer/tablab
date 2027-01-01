@@ -98,7 +98,7 @@ function onTrackChange(event: Event): void {
           <ellipse class="brand-light dim" cx="46" cy="20" rx="10" ry="3.5" />
           <ellipse class="brand-light" cx="32" cy="27" rx="7" ry="2.6" />
         </svg>
-        Kitlight
+        Tablab
       </h1>
       <!-- A narrow top bar shows the first word alone, which leaves the file's name more of the row. -->
       <button type="button" class="button open-button" aria-label="Open tab file" @click="fileInput?.click()">

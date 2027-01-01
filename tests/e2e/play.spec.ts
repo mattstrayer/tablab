@@ -69,7 +69,7 @@ test('opens a Guitar Pro file dropped onto the page', async ({ page }) => {
 test('plays the demo groove, pauses, and seeks by clicking the notation', async ({ page }) => {
   const errors = collectPageErrors(page);
   await page.goto('/');
-  await expect(page.getByTestId('file-name')).toHaveText('Kitlight demo groove');
+  await expect(page.getByTestId('file-name')).toHaveText('Tablab demo groove');
 
   const play = page.getByTestId('play-button');
   await expect(play).toBeEnabled({ timeout: 30_000 });
@@ -97,9 +97,9 @@ test('shows a plain message for a file it cannot read, then opens a MusicXML fil
   });
 
   await expect(page.getByTestId('message')).toHaveText(
-    'Kitlight couldn\'t read “notes.txt”. Open a Guitar Pro file (.gp3, .gp4, .gp5, .gpx, .gp) or a MusicXML file.',
+    'Tablab couldn\'t read “notes.txt”. Open a Guitar Pro file (.gp3, .gp4, .gp5, .gpx, .gp) or a MusicXML file.',
   );
-  await expect(page.getByTestId('file-name')).toHaveText('Kitlight demo groove');
+  await expect(page.getByTestId('file-name')).toHaveText('Tablab demo groove');
 
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/drum-groove.musicxml');
   await expect(page.getByTestId('file-name')).toHaveText('drum-groove.musicxml');
@@ -121,7 +121,7 @@ test('the message about an unreadable file can be dismissed', async ({ page }) =
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
   await expect(page.getByTestId('message')).toHaveCount(0);
   expect(await stageHeight()).toBe(whole);
-  await expect(page.getByTestId('file-name')).toHaveText('Kitlight demo groove');
+  await expect(page.getByTestId('file-name')).toHaveText('Tablab demo groove');
 });
 
 // Task goal (4): fall back to the ScriptProcessor output when the worklet does not report ready.

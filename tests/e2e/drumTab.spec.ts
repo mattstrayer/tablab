@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { barPoint } from './tabBars';
 
-// Task goal: alphaTab 1.10 draws a percussion track as notation only, so Kitlight draws a drum tab view
+// Task goal: alphaTab 1.10 draws a percussion track as notation only, so Tablab draws a drum tab view
 // beside it that follows playback.
 
 type Box = { x: number; y: number; width: number; height: number };

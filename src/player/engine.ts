@@ -571,7 +571,7 @@ export class KitlightEngine {
   private _onError(): void {
     const name = this._pending?.name;
     this._pending = null;
-    this._events.onMessage(name ? unreadableFileMessage(name) : 'Kitlight hit a problem drawing this tab.');
+    this._events.onMessage(name ? unreadableFileMessage(name) : 'Tablab hit a problem drawing this tab.');
   }
 }
 

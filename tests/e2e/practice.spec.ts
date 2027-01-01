@@ -444,7 +444,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
   await expect(page.getByTestId('kit-sound')).toHaveValue('jazz');
   await expect(page.getByTestId('kit-sound')).toHaveAttribute('data-loaded', 'jazz');
   // The loop and the file belong to the visit, not the device.
-  await expect(page.getByTestId('file-name')).toHaveText('Kitlight demo groove');
+  await expect(page.getByTestId('file-name')).toHaveText('Tablab demo groove');
   await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'false');
 
   const stored = await page.evaluate(async () => ({

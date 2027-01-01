@@ -6,7 +6,7 @@ import type { PieceId } from '../kit/mapping';
 /**
  * A drum tab: one line per piece of the kit the track plays, with each hit marked where it falls
  * in its bar, as drummers write tabs by hand. alphaTab 1.10 draws a percussion staff as notation
- * only, so Kitlight builds this from the score itself.
+ * only, so Tablab builds this from the score itself.
  */
 export interface DrumTab {
   lines: TabLine[];

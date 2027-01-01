@@ -42,7 +42,7 @@ for (const size of [
 
     // The top bar holds the name, the open button, the file name and the track picker, left to right.
     const inTopbar = [
-      page.getByRole('heading', { name: 'Kitlight' }),
+      page.getByRole('heading', { name: 'Tablab' }),
       page.getByRole('button', { name: 'Open tab file', exact: true }),
       page.getByTestId('file-name'),
       page.getByTestId('track-picker'),

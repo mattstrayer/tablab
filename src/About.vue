@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The About page: where the files stay, the keys that work the player, who made the parts Kitlight is built
+// The About page: where the files stay, the keys that work the player, who made the parts Tablab is built
 // from, and their licences. Each licence text is a plain file in public/licences, so it opens in the browser
 // without a server.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -26,11 +26,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
       <p class="about-back">
         <a ref="back" class="button" href="#"><UiIcon name="back" />Back to the player</a>
       </p>
-      <h2 id="about-title">About Kitlight</h2>
+      <h2 id="about-title">About Tablab</h2>
 
       <h3>Your files never leave this device</h3>
       <p>
-        Kitlight reads the tab file you open in your own browser. The file is never uploaded, and the site has no
+        Tablab reads the tab file you open in your own browser. The file is never uploaded, and the site has no
         accounts, analytics, ads or backend. The page loads the app and its sounds from the site, and nothing else.
       </p>
 
@@ -76,7 +76,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
         </li>
         <li data-testid="kit-sound-credits">
           The <b>Rock</b>, <b>Jazz</b>, <b>Metal</b>, <b>Studio</b> and <b>Brushes</b> kit sounds are recordings of
-          real drums. For Kitlight, each hit's microphones are mixed to one channel, trimmed, brought to one level and
+          real drums. For Tablab, each hit's microphones are mixed to one channel, trimmed, brought to one level and
           packed into a sound font.
           <ul class="kit-sources">
             <li>
@@ -98,7 +98,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
               hi-hat pedal of DRSKit, and Studio plays <b>DRSKit</b> by the DrumGizmo team (Lars Muldjord and Bent
               Bisballe Nyeng) and Jes Eiler of DRSDrums. Both are used in the SFZ ports by kinwie and are licensed
               under Creative Commons Attribution 4.0 International (CC BY 4.0). Their makers are not connected with
-              Kitlight and have not endorsed it.
+              Tablab and have not endorsed it.
               Sources:
               <a href="https://github.com/sfzinstruments/DrumGizmo.MuldjordKit">github.com/sfzinstruments/DrumGizmo.MuldjordKit</a>
               and
@@ -116,10 +116,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
       </ul>
 
       <h3>Not affiliated</h3>
-      <p>Kitlight is not affiliated with TabToolkit or Agile Partners.</p>
+      <p>Tablab is not affiliated with TabToolkit or Agile Partners.</p>
 
-      <h3>Kitlight's own code</h3>
-      <p>Copyright 2026 Kitlight. All rights reserved. The code is not published under an open-source licence.</p>
+      <h3>Tablab's own code</h3>
+      <p>Copyright 2026 Tablab. All rights reserved. The code is not published under an open-source licence.</p>
     </div>
   </section>
 </template>
