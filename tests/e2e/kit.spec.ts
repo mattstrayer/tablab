@@ -105,6 +105,10 @@ test('lights the ride edge apart from its bow and bell as the ride sample plays'
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles('tests/fixtures/ride-groove.gp');
   await expect(page.getByTestId('file-name')).toHaveText('ride-groove.gp');
+  // The sample loops. Each edge stroke has a stroke on the bow 300 ms behind it, and a page held up across two
+  // strokes of one piece draws only the later one; an edge missed that way comes round again.
+  await page.getByTestId('loop').click();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
   await startPlaying(page);
 
   // The sample opens on a Ride (edge) with the kick, then rides the bow, and the bell on the "and" of three.
