@@ -35,6 +35,15 @@ let inputAt = Number.NEGATIVE_INFINITY;
 let pressingScrollBar = false;
 let touching = false;
 
+// Where the app's own smooth scroll will leave the tab, while it is on its way. Chromium starts a smooth
+// scroll again from rest when another is asked for before it ends, so asking on every position report
+// would bring the tab back to a far playing bar at about 700 px a second. The playing bar is judged from here
+// instead, so no new scroll is asked for while this one will show it.
+let scrollingTo: number | null = null;
+// scrollLeft at the last position report. A smooth scroll on its way moves between reports, so one that has
+// not moved since has landed or was cut short.
+let leftAtLastReport = Number.NaN;
+
 const noteInput = () => (inputAt = performance.now());
 const pressScrollBar = () => (pressingScrollBar = true);
 const releasePointer = () => (pressingScrollBar = false);
@@ -47,6 +56,8 @@ function onScroll(): void {
   // scroll the tab while it is held.
   if (pressingScrollBar || touching || now - inputAt < INPUT_TO_SCROLL_MS || now < holdUntil) {
     holdUntil = now + FOLLOW_HOLD_MS;
+    // Their scroll stops the app's, which will not reach where it was going.
+    scrollingTo = null;
   }
 }
 
@@ -54,7 +65,11 @@ function onScroll(): void {
 function scrollTab(left: number, behavior: ScrollBehavior): void {
   holdUntil = 0;
   inputAt = Number.NEGATIVE_INFINITY;
-  scroller.value?.scrollTo({ left, behavior });
+  const view = scroller.value;
+  if (!view) return;
+  const target = Math.max(0, Math.min(left, view.scrollWidth - view.clientWidth));
+  scrollingTo = behavior === 'smooth' ? target : null;
+  view.scrollTo({ left: target, behavior });
 }
 
 onMounted(() => {
@@ -167,15 +182,17 @@ function keepInView(barChanged: boolean): void {
   const box = playingBar.value;
   if (!view || !box) return;
   if (props.playing && performance.now() < holdUntil) return;
+  if (view.scrollLeft === leftAtLastReport) scrollingTo = null;
+  leftAtLastReport = view.scrollLeft;
   const visibleWidth = view.clientWidth - labelWidth.value;
-  const start = view.scrollLeft;
+  const start = scrollingTo ?? view.scrollLeft;
   const end = start + visibleWidth;
   const cursorX = x(props.cursor.barIndex, props.cursor.tick);
   let target: number | null = null;
   if (barChanged && (box.x < start || box.x + box.width > end)) target = box.x - 8;
   else if (cursorX < start || cursorX > end - 16) target = cursorX - visibleWidth / 4;
   if (target === null) return;
-  scrollTab(Math.max(0, target), reducedMotion() ? 'auto' : 'smooth');
+  scrollTab(target, reducedMotion() ? 'auto' : 'smooth');
 }
 
 watch(

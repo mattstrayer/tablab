@@ -259,11 +259,19 @@ test('scrolled by hand while a song plays, the tab stays put so a bar away from 
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
 
-test('a few seconds after a scroll by hand, the tab follows the playing bar again', async ({ page }) => {
+// Return speed task goal: when the playing bar is far out of view during play, the tab returned to it at about
+// 600 px a second, because each position report started its smooth scroll again before the last one ended.
+test('a few seconds after a scroll by hand, the tab goes back to the playing bar promptly', async ({ page }) => {
   await playAndScrollToTheEndInBar2(page);
+  const end = await scrollLeft(page);
   expect(await shownInTab(page, cursor(page))).toBe(false);
   // With no click, the tab goes back to the cursor while the song plays on.
-  await expect.poll(() => shownInTab(page, cursor(page)), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => scrollLeft(page), { timeout: 20_000, intervals: [20] }).toBeLessThan(end - 1);
+  const started = Date.now();
+  await expect.poll(() => shownInTab(page, cursor(page)), { timeout: 20_000, intervals: [20] }).toBe(true);
+  // From the end of Drums.gp5 back to bar 3 or 4 is about 3,600 px, which one smooth scroll covers in about
+  // 1 s in Chromium and in under 0.5 s in Firefox and WebKit.
+  expect(Date.now() - started).toBeLessThan(1500);
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
 
