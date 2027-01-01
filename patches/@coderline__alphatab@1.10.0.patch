@@ -1,5 +1,5 @@
 diff --git a/dist/alphaTab.core.mjs b/dist/alphaTab.core.mjs
-index 446cf3c44d1074c5892a72c6a6923addfb4b4045..6e9e1435da9c2ea956cc09969dbcd06709c246d8 100644
+index 446cf3c44d1074c5892a72c6a6923addfb4b4045..9d5b768d9a65e3aa3c713e726d49541cffe58e27 100644
 --- a/dist/alphaTab.core.mjs
 +++ b/dist/alphaTab.core.mjs	
 @@ -12013,6 +12013,14 @@ class SynthWorkerHandler {
@@ -17,3 +17,62 @@ index 446cf3c44d1074c5892a72c6a6923addfb4b4045..6e9e1435da9c2ea956cc09969dbcd067
  				const idx = this._loadedBankIds.indexOf(msg.bankId);
  				if (idx >= 0) {
  					this._loadedBankIds.splice(idx, 1);
+@@ -78930,6 +78938,29 @@ class TextGlyph extends EffectGlyph {
+ 			this.width = Math.max(this.width, size.width);
+ 		}
+ 	}
++	// Patched by Kitlight: a header or footer line of the score is drawn smaller when it is wider than the page,
++	// where it was cut at the page edges. It is fitted again on every layout, so it grows back on a wider page.
++	_unfittedFont = null;
++	fitToWidth(maxWidth) {
++		if (this._unfittedFont === null) this._unfittedFont = this.font;
++		const font = this._unfittedFont;
++		this._measureWith(font);
++		if (maxWidth > 0 && this.width > maxWidth) this._measureWith(font.withSize(font.size * maxWidth / this.width));
++	}
++	_measureWith(font) {
++		this.font = font;
++		this.width = 0;
++		this.height = 0;
++		this._lineHeights = [];
++		const c = this.renderer.scoreRenderer.canvas;
++		for (const line of this._lines) {
++			c.font = font;
++			const size = this.renderer.scoreRenderer.textMeasures.measure(c, line);
++			this._lineHeights.push(size.height);
++			this.height += size.height;
++			this.width = Math.max(this.width, size.width);
++		}
++	}
+ 	getBoundingBoxLeft() {
+ 		switch (this.textAlign) {
+ 			case 1: return this.x - this.width / 2;
+@@ -89480,16 +89511,18 @@ class ScoreLayout {
+ 		return y + infoHeight;
+ 	}
+ 	alignScoreInfoGlyph(glyph) {
+-		if (Environment.getLayoutEngineFactory(this.renderer.settings.display.layoutMode).vertical) switch (glyph.textAlign) {
+-			case 0:
+-				glyph.x = this.pagePadding[0];
+-				break;
+-			case 1:
+-				glyph.x = this.scaledWidth / 2;
+-				break;
+-			case 2: glyph.x = this.scaledWidth - this.pagePadding[2];
+-		}
+-		else {
++		if (Environment.getLayoutEngineFactory(this.renderer.settings.display.layoutMode).vertical) {
++			glyph.fitToWidth(this.scaledWidth - this.pagePadding[0] - this.pagePadding[2]);
++			switch (glyph.textAlign) {
++				case 0:
++					glyph.x = this.pagePadding[0];
++					break;
++				case 1:
++					glyph.x = this.scaledWidth / 2;
++					break;
++				case 2: glyph.x = this.scaledWidth - this.pagePadding[2];
++			}
++		} else {
+ 			glyph.x = this.firstBarX;
+ 			glyph.textAlign = 0;
+ 		}

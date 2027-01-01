@@ -81,6 +81,21 @@ for (const size of [
   });
 }
 
+// Beside the drum tab at 768 px wide, the notation box is narrower than the score's title at its usual size.
+test('the score title fits inside the notation box at 768x1024', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openWithBand(page);
+  const title = page.locator('.score-host svg text', { hasText: 'Kitlight guitar and drums sample' });
+  await expect(title).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const score = await boxOf(page.getByTestId('score'));
+      const box = await boxOf(title);
+      return Math.min(box.x - score.x, score.x + score.width - (box.x + box.width));
+    }, { message: 'the narrower margin between the title and the box edges' })
+    .toBeGreaterThanOrEqual(0);
+});
+
 // Task goal (1) and (3): on a desktop the transport bar shows every practice control.
 test('every transport control is on screen on a desktop', async ({ page }) => {
   await openWithBand(page);
