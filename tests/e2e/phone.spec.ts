@@ -259,8 +259,11 @@ test('portrait: the top bar keeps the name, Open tab file, the file name and the
 });
 
 // Drum tab task goal: an upright phone has room for the notation or the drum tab; the Tab button switches between them.
-test('portrait: the Tab button lays the drum tab over the notation and back', async ({ page }) => {
+test('portrait: the Tab button lays a large drum tab over the notation and back', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
   await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('big-kit.gp');
   const show = page.getByTestId('show-tab');
   await expect(show).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('drum-tab')).toHaveCount(0);
@@ -283,9 +286,6 @@ test('portrait: the Tab button lays the drum tab over the notation and back', as
   expect(await boxOf(page.getByTestId('score'))).toEqual(score);
   expect(await boxOf(page.getByTestId('kit'))).toEqual(kit);
   expect(await pageScrolls(page)).toBe(false);
-  const tabScroll = page.getByTestId('drum-tab').locator('.drum-tab-scroll');
-  expect(await tabScroll.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
-
   await show.tap();
   await expect(show).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('drum-tab')).toHaveCount(0);
@@ -302,45 +302,22 @@ test('portrait: tapping a bar in the drum tab moves playback to it', async ({ pa
   await expect(page.getByTestId('tab-cursor')).toHaveAttribute('data-bar', '2');
 });
 
-// Task goal (2): landscape reuses the desktop arrangement.
-test('landscape: the desktop arrangement, with the notation, kit and transport all on screen', async ({ page }) => {
+// A short landscape window puts the kit beside the notation and switches to the drum tab.
+test('landscape: notation and kit share the stage', async ({ page }) => {
   await page.setViewportSize({ width: 852, height: 393 });
   await openPhone(page);
-  await expect(page.locator('.app')).toHaveAttribute('data-layout', 'desktop');
-
   const score = await boxOf(page.getByTestId('score'));
   const kit = await boxOf(page.getByTestId('kit'));
   const transport = await boxOf(page.getByTestId('transport'));
-  expect(score.height).toBeGreaterThan(90);
-  expect(kit.height).toBeGreaterThan(80);
-  expect(kit.y).toBeGreaterThanOrEqual(score.y + score.height);
+  expect(kit.x).toBeGreaterThanOrEqual(score.x + score.width);
   expect(transport.y).toBeGreaterThanOrEqual(kit.y + kit.height);
-  expect(transport.y + transport.height).toBeCloseTo(393, 0);
-  expect(await pageScrolls(page)).toBe(false);
-
-  // The notation box is about 140px tall here. Wrapped to a page, its title would fill it and the staff would be
-  // out of sight below, so the notation is one line, and the box shows the staff in full.
-  const viewport = page.getByTestId('score');
-  expect(await lineStartNumbers(page)()).toEqual(['1']);
   expect(await notationFitsItsBoxVertically(page)()).toBe(true);
-  expect(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-
-  // Drum tab task goal: the tab sits beside the notation here too, with every line in view.
-  const tab = await boxOf(page.getByTestId('drum-tab'));
-  expect(tab.x).toBeGreaterThanOrEqual(score.x + score.width);
-  expect(tab.height).toBeCloseTo(score.height, 0);
-  const tabScroll = page.getByTestId('drum-tab').locator('.drum-tab-scroll');
-  expect(await tabScroll.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
-
-  for (const testId of ['play-button', 'loop', 'metronome', 'slower', 'faster', 'count-in', 'loop-from', 'mute-drums', 'drums-volume']) {
-    const box = await boxOf(page.getByTestId(testId));
-    expect(box.x + box.width, testId).toBeLessThanOrEqual(852);
-    expect(box.y + box.height, testId).toBeLessThanOrEqual(393);
-  }
-
-  // Held upright again, the same page goes back to one scrolling line.
+  expect(await lineStartNumbers(page)()).toEqual(['1']);
+  await page.getByTestId('show-tab').tap();
+  await expect(page.getByTestId('drum-tab')).toBeVisible();
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
+  expect(await pageScrolls(page)).toBe(false);
 });
 
 /** How many rows the boxes take, each row the boxes that overlap it top to bottom. */
@@ -365,12 +342,12 @@ const visibleBoxesIn = (locator: Locator) =>
 
 // Small sideways phone task: at 568 by 320 the top bar and the transport overflowed (Open tab file broke onto two
 // lines, the file name had no room and the transport took four rows), and at 667 by 375 the transport took three.
-// The desktop arrangement stays, with one row of the top bar and at most two of the transport, and More opens the rest.
+// The top bar and transport each take one row, and More opens the rest.
 for (const size of [
   { width: 568, height: 320 },
   { width: 667, height: 375 },
 ]) {
-  test(`landscape on a small phone, ${size.width}x${size.height}: the top bar takes one row, the transport two, and More opens the rest`, async ({ page }) => {
+  test(`landscape on a small phone, ${size.width}x${size.height}: the top bar takes one row, the transport one, and More opens the rest`, async ({ page }) => {
     await page.setViewportSize(size);
     await openPhone(page);
     await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
@@ -402,7 +379,7 @@ for (const size of [
     const transport = page.getByTestId('transport');
     const transportBox = await boxOf(transport);
     expect(transportBox.y + transportBox.height).toBeCloseTo(size.height, 0);
-    expect(rowCount(await visibleBoxesIn(transport)), 'transport rows').toBeLessThanOrEqual(2);
+    expect(rowCount(await visibleBoxesIn(transport)), 'transport rows').toBe(1);
     for (const testId of ['play-button', 'slower', 'faster', 'metronome', 'loop', 'more']) {
       const box = await boxOf(page.getByTestId(testId));
       expect(box.x + box.width, testId).toBeLessThanOrEqual(size.width);
@@ -424,3 +401,93 @@ for (const size of [
     expect(await pageScrolls(page)).toBe(false);
   });
 }
+
+for (const size of [{ width: 852, height: 330 }, { width: 932, height: 370 }, { width: 667, height: 375 }]) {
+  for (const fixture of ['guitar-and-drums.gp', 'big-kit.gp']) {
+    test(`short ${size.width}x${size.height} ${fixture}: notation and kit share the stage`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openPhone(page);
+      await page.getByTestId('file-input').setInputFiles(`tests/fixtures/${fixture}`);
+      await expect(page.getByTestId('file-name')).toHaveText(fixture);
+      await expect(page.getByTestId('show-tab')).toBeVisible();
+      expect((await boxOf(page.locator('.topbar'))).height).toBeLessThanOrEqual(44);
+      const score = await boxOf(page.getByTestId('score'));
+      const kit = await boxOf(page.getByTestId('kit'));
+      expect(kit.x).toBeGreaterThanOrEqual(score.x + score.width);
+      await expect.poll(notationFitsItsBoxVertically(page)).toBe(true);
+      const controls = await Promise.all(['play-button', 'slower', 'faster', 'loop', 'metronome', 'show-tab', 'more'].map((id) => boxOf(page.getByTestId(id))));
+      expect(rowCount(controls)).toBe(1);
+      await page.getByTestId('show-tab').tap();
+      await expect(page.getByTestId('drum-tab')).toBeVisible();
+      await page.getByTestId('more').tap();
+      await expect(page.getByTestId('count-in')).toBeVisible();
+      await page.touchscreen.tap(2, 2);
+      await expect(page.getByTestId('count-in')).toBeHidden();
+      expect(await pageScrolls(page)).toBe(false);
+    });
+  }
+}
+
+test('portrait 393x659: a small tab fits below the kit, a large tab switches', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  await expect(page.getByTestId('drum-tab')).toBeVisible();
+  await expect(page.getByTestId('show-tab')).toBeHidden();
+  await expect.poll(notationFitsItsBoxVertically(page)).toBe(true);
+  const score = await boxOf(page.getByTestId('score'));
+  const kit = await boxOf(page.getByTestId('kit'));
+  const tab = await boxOf(page.getByTestId('drum-tab'));
+  expect(kit.y).toBeGreaterThanOrEqual(score.y + score.height);
+  expect(tab.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+  await expect.poll(() => page.getByTestId('drum-tab').locator('.drum-tab-scroll').evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('big-kit.gp');
+  await expect(page.getByTestId('show-tab')).toBeVisible();
+  await page.getByTestId('show-tab').tap();
+  await expect(page.getByTestId('drum-tab')).toBeVisible();
+  expect(await pageScrolls(page)).toBe(false);
+});
+
+test('portrait 390x844: a small drum tab sits below the kit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  await expect(page.getByTestId('drum-tab')).toBeVisible();
+  await expect(page.getByTestId('show-tab')).toBeHidden();
+  const kit = await boxOf(page.getByTestId('kit'));
+  const tab = await boxOf(page.getByTestId('drum-tab'));
+  const transport = await boxOf(page.getByTestId('transport'));
+  expect(tab.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+  expect(tab.y + tab.height).toBeLessThanOrEqual(transport.y);
+  expect(await pageScrolls(page)).toBe(false);
+});
+
+test('short narrow window: the row and its More sheet keep every control reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  for (const id of ['play-button', 'show-tab', 'more']) {
+    const box = await boxOf(page.getByTestId(id));
+    expect(box.x + box.width, id).toBeLessThanOrEqual(390);
+  }
+  await page.getByTestId('more').tap();
+  for (const id of ['slower', 'faster', 'loop', 'metronome', 'count-in']) await expect(page.getByTestId(id)).toBeVisible();
+  await page.getByTestId('loop').tap();
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  expect(await pageScrolls(page)).toBe(false);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(page.getByTestId('slower')).toBeVisible();
+  await expect(page.getByTestId('loop')).toHaveCount(1);
+  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 390, height: 320 });
+  await expect(page.locator('.app')).toHaveAttribute('data-compact', 'true');
+  const topbar = await boxOf(page.locator('.topbar'));
+  const sheet = await boxOf(page.getByTestId('more-controls'));
+  expect(sheet.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
+  await page.getByTestId('band-volume').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('band-volume')).toBeInViewport();
+});

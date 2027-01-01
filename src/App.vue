@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
-import { useFoldWindow, usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
+import { useCompactShortWindow, useFoldWindow, usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
 import About from './About.vue';
 import DrumKit from './kit/DrumKit.vue';
@@ -13,6 +13,7 @@ import UiIcon from './UiIcon.vue';
 
 const host = ref<HTMLElement | null>(null);
 const viewport = ref<HTMLElement | null>(null);
+const app = ref<HTMLElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 // The About page opens at #about; the player's own link back is the empty hash.
@@ -30,14 +31,47 @@ onMounted(() => {
 onUnmounted(() => window.removeEventListener('hashchange', readHash));
 
 const phone = usePhoneLayout();
-// An upright phone has room for the notation or the drum tab, not both; the visitor picks with the Tab button.
+// The choice is retained when the window changes size.
 const phoneShowsTab = ref(false);
 const short = useShortWindow();
 // Where the window has no room for every control, the More sheet holds those past the transport's first row.
 const foldWindow = useFoldWindow();
+const compactShort = useCompactShortWindow();
 const folded = computed(() => phone.value || foldWindow.value);
 const player = usePlayer(host, viewport, computed(() => phone.value || short.value));
 const practice = player.practice;
+
+const availableHeight = ref(0);
+const notationHeight = ref(0);
+let layoutObserver: ResizeObserver | null = null;
+function measurePhoneStage(): void {
+  const root = app.value;
+  if (!root) return;
+  const top = root.querySelector<HTMLElement>('.topbar');
+  const transport = root.querySelector<HTMLElement>('.transport');
+  const message = root.querySelector<HTMLElement>('.message');
+  availableHeight.value = root.clientHeight - (top?.offsetHeight ?? 0) - (transport?.offsetHeight ?? 0) - (message?.offsetHeight ?? 0);
+  notationHeight.value = host.value?.offsetHeight ?? 0;
+}
+// The tab needs its compact header and padding (38px) plus at least 12px per line.
+const tabLines = computed(() => player.drumTab.value?.lines.length ?? 0);
+const minimumTabHeight = computed(() => 38 + 12 * tabLines.value);
+const tabHeight = computed(() => Math.min(38 + 20 * tabLines.value, Math.max(minimumTabHeight.value, availableHeight.value - notationHeight.value - 164)));
+// Stage padding and the tab margin take 24px; leave at least 140px for the kit panel.
+const stageHeight = computed(() => notationHeight.value + tabHeight.value + 24);
+const stackTab = computed(() => phone.value && !!player.drumTab.value && notationHeight.value > 0 && availableHeight.value >= stageHeight.value + 140);
+const switchTab = computed(() => !!player.drumTab.value && (short.value || (phone.value && !stackTab.value)));
+const tabOnTop = computed(() => switchTab.value && phoneShowsTab.value);
+
+onMounted(() => {
+  layoutObserver = new ResizeObserver(measurePhoneStage);
+  for (const element of [app.value, host.value, app.value?.querySelector('.transport'), app.value?.querySelector('.topbar')]) {
+    if (element) layoutObserver.observe(element);
+  }
+  measurePhoneStage();
+});
+onUnmounted(() => layoutObserver?.disconnect());
+watch([() => player.drumTab.value, () => player.message.value], () => void nextTick(measurePhoneStage));
 
 useShortcuts({
   playPause: () => player.playPause(),
@@ -81,10 +115,15 @@ function onTrackChange(event: Event): void {
 
 <template>
   <div
+    ref="app"
     class="app"
+    :data-short="short"
+    :data-compact="compactShort"
+    :data-kit="player.kitVisible.value"
+    :data-stack-tab="stackTab"
     :data-layout="phone ? 'phone' : 'desktop'"
     :data-controls="folded ? 'sheet' : 'bar'"
-    :style="{ '--tab-kit-lines': tabKitLines }"
+    :style="{ '--tab-kit-lines': tabKitLines, '--phone-tab-height': `${tabHeight}px`, '--phone-kit-height': `${Math.max(0, availableHeight - stageHeight - 24)}px` }"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
@@ -148,19 +187,19 @@ function onTrackChange(event: Event): void {
 
     <main
       class="stage"
-      :class="{ 'with-tab': player.drumTab.value, 'tab-on-top': player.drumTab.value && phone && phoneShowsTab }"
+      :class="{ 'with-tab': player.drumTab.value, 'tab-on-top': tabOnTop }"
     >
-      <!-- Covered by the tab on a phone, the notation keeps its size, so alphaTab does not lay it out again. -->
+      <!-- The covered notation keeps its size, so alphaTab does not lay it out again. -->
       <div
         ref="viewport"
         class="score-viewport"
         data-testid="score"
-        :inert="Boolean(player.drumTab.value && phone && phoneShowsTab)"
+        :inert="tabOnTop"
       >
         <div ref="host" class="score-host"></div>
       </div>
       <DrumTab
-        v-if="player.drumTab.value && (!phone || phoneShowsTab)"
+        v-if="player.drumTab.value && !stackTab && (!switchTab || phoneShowsTab)"
         :tab="player.drumTab.value"
         :cursor="player.tabCursor.value"
         :playing="player.playing.value"
@@ -180,7 +219,16 @@ function onTrackChange(event: Event): void {
       :plan="player.kitPlan.value"
     />
 
-    <TransportBar :player="player" :folded="folded" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
+    <DrumTab
+      v-if="stackTab && player.drumTab.value"
+      class="stacked-tab"
+      :tab="player.drumTab.value"
+      :cursor="player.tabCursor.value"
+      :playing="player.playing.value"
+      @move-to-bar="player.moveToBar"
+    />
+
+    <TransportBar :player="player" :folded="folded" :compact="compactShort" :tab-shown="tabOnTop" :show-tab-control="switchTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
 
     <About v-if="aboutOpen" />
   </div>
