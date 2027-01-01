@@ -12,8 +12,9 @@ const props = defineProps<{
   player: PlayerState;
   /** Whether the More sheet holds the controls past the first row, and the kit sound the top bar has no room for. */
   folded: boolean;
-  /** On an upright phone, whether the drum tab is shown in place of the notation. */
+  /** Whether the drum tab is shown in place of the notation. */
   tabShown: boolean;
+  showTabControl: boolean;
 }>();
 defineEmits<{ 'toggle-tab': [] }>();
 
@@ -191,7 +192,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
       >Click</button>
 
       <button
-        v-if="player.drumTab.value"
+        v-if="showTabControl"
         type="button"
         class="button toggle tab-toggle"
         data-testid="show-tab"
