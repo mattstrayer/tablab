@@ -140,6 +140,37 @@ test('the track and kit sound selects are at least 36px tall on a desktop', asyn
   }
 });
 
+// Firefox and WebKit drew their own up and down arrows in the From bar and To bar fields, and Chromium drew its
+// own under the pointer; the fields are to be plain boxes like the other controls, the arrow keys still stepping them.
+test('the From bar and To bar fields draw no arrows of their own', async ({ page }) => {
+  await openWithBand(page);
+  for (const testId of ['loop-from', 'loop-to']) {
+    const field = page.getByTestId(testId);
+    await field.hover();
+    await field.focus();
+    const png = (await field.screenshot({ scale: 'css' })).toString('base64');
+    // The field's right end, where the browsers draw their arrows, clear of its rounded border, is all fill.
+    const spread = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(image.width - 24, 6, 18, image.height - 12).data;
+      let most = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(pixels[i + c] - pixels[c]));
+      }
+      return most;
+    }, png);
+    expect(spread, testId).toBeLessThanOrEqual(4);
+  }
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('loop-to')).toHaveValue('1');
+});
+
 // Task goal (2): the window can change between the desktop and the phone arrangement while a file is open.
 // Drums.gp5 has 17 bars: wrapped to the page it needs several lines, and as one scrolling line it is numbered once.
 test('narrowing the window to a phone shape switches to one scrolling line and back', async ({ page }) => {

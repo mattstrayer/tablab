@@ -220,9 +220,18 @@ option {
   color: var(--text);
 }
 
+/* A number field is a plain box, as the other controls are: the browsers' own up and down arrows are hidden, and
+   the arrow keys still step it. */
 input[type='number'] {
+  appearance: textfield;
   width: 4.5rem;
   padding: 0 8px;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 /* A slider is drawn the same in every browser: a thin track, filled in the accent up to a round thumb.
