@@ -24,6 +24,7 @@ const moreOpen = ref(false);
 const moreButton = ref<HTMLButtonElement | null>(null);
 
 const canPlay = computed(() => props.player.sound.value === 'ready');
+const soundLoading = computed(() => props.player.sound.value === 'idle' || props.player.sound.value === 'loading');
 const soundText = computed(() => {
   if (props.player.sound.value === 'ready') return 'Sound ready';
   if (props.player.sound.value === 'failed') return 'Sound could not load. Reload the page to try again.';
@@ -99,7 +100,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
         class="button primary play"
         data-testid="play-button"
         aria-keyshortcuts="Space"
-        :title="player.playing.value ? 'Pause (Space)' : 'Play (Space)'"
+        :aria-busy="soundLoading"
+        :title="soundLoading ? soundText : player.playing.value ? 'Pause (Space)' : 'Play (Space)'"
         :disabled="!canPlay"
         @click="player.playPause()"
       >
@@ -107,7 +109,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
         <span>{{ player.playing.value ? 'Pause' : 'Play' }}</span>
       </button>
 
-      <!-- Shown over the kit's corner while the sound loads or has failed, so it takes no room once Play works. -->
+      <!-- Written in the bar only when the sound has failed; while it loads, Play turns a ring in its place. -->
       <span
         class="sound-status"
         data-testid="sound-status"

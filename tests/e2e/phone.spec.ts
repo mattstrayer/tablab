@@ -46,6 +46,41 @@ test('portrait: one scrolling line of notation, the kit under it, no page scroll
   expect(await lineStartNumbers(page)()).toEqual(['1']);
 });
 
+// Kit lights task: on an upright phone a note that the sound was loading, or could not load, stood over the feet of
+// the hi-hat and snare stands. Play turns a ring while it loads, and a failure is written in the bar.
+test.describe('portrait: before the sound is ready', () => {
+  // The service worker fetches the sound font itself, out of reach of page.route.
+  test.use({ serviceWorkers: 'block' });
+
+  test('while it loads, Play turns a ring and no note stands over the kit', async ({ page }) => {
+    await page.route('**/soundfont/default.sf3', () => {});
+    await page.goto('/');
+    await expect(page.getByTestId('bar')).toHaveText('Bar 1 / 4');
+    await expect(page.getByTestId('play-button')).toHaveAttribute('aria-busy', 'true');
+    const note = await boxOf(page.getByTestId('sound-status'));
+    expect(note.width).toBeLessThanOrEqual(1);
+    expect(note.height).toBeLessThanOrEqual(1);
+  });
+
+  test('when it cannot load, the bar says so above Play, clear of the kit', async ({ page }) => {
+    await page.route('**/soundfont/default.sf3', (route) => route.abort());
+    await page.goto('/');
+    const status = page.getByTestId('sound-status');
+    await expect(status).toHaveText('Sound could not load. Reload the page to try again.');
+    await expect(page.getByTestId('play-button')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByTestId('play-button')).toBeDisabled();
+
+    const note = await boxOf(status);
+    const kit = await boxOf(page.getByTestId('kit'));
+    const play = await boxOf(page.getByTestId('play-button'));
+    expect(note.y).toBeGreaterThanOrEqual(kit.y + kit.height);
+    expect(note.y + note.height).toBeLessThanOrEqual(play.y);
+    expect(note.x).toBeGreaterThanOrEqual(0);
+    expect(note.x + note.width).toBeLessThanOrEqual(393);
+    expect(await pageScrolls(page)).toBe(false);
+  });
+});
+
 // Task goal (2): on a phone in portrait the transport has thumb-sized buttons.
 test('portrait: the transport buttons are thumb-sized', async ({ page }) => {
   await openPhone(page);
