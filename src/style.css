@@ -464,7 +464,8 @@ input:disabled {
   left: 0;
   right: 0;
   bottom: 100%;
-  z-index: 2;
+  /* The sheet reaches up over the notation, where alphaTab draws its playback cursor at z-index 1000. */
+  z-index: 1010;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   padding: 12px;
