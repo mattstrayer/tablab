@@ -32,8 +32,17 @@ const FOLLOW_HOLD_MS = 3000;
 const INPUT_TO_SCROLL_MS = 250;
 let holdUntil = 0;
 let inputAt = Number.NEGATIVE_INFINITY;
+let wheelAt = Number.NEGATIVE_INFINITY;
 let pressingScrollBar = false;
 let touching = false;
+
+/**
+ * Whether the person is scrolling the tab by wheel, scroll bar or touch. Their scroll can move the tab a
+ * frame before its scroll event starts the hold, and a position report in that frame would scroll the tab
+ * straight back to the playing bar, as seen in WebKit. Keys are left out: the arrows move playback instead.
+ */
+const personScrolling = (now: number): boolean =>
+  pressingScrollBar || touching || now - wheelAt < INPUT_TO_SCROLL_MS;
 
 // Where the app's own smooth scroll will leave the tab, while it is on its way. Chromium starts a smooth
 // scroll again from rest when another is asked for before it ends, so asking on every position report
@@ -45,6 +54,7 @@ let scrollingTo: number | null = null;
 let leftAtLastReport = Number.NaN;
 
 const noteInput = () => (inputAt = performance.now());
+const noteWheel = () => (inputAt = wheelAt = performance.now());
 const pressScrollBar = () => (pressingScrollBar = true);
 const releasePointer = () => (pressingScrollBar = false);
 const startTouch = () => (touching = true);
@@ -175,13 +185,14 @@ function placeCursor(): void {
 
 /**
  * Scrolls the line so the playing bar, or at least the cursor, is in view. While paused, a report
- * comes only when the person moves playback, so it is followed even during a hold.
+ * comes only when the person moves playback, so it is followed even during a hold or a scroll of theirs.
  */
 function keepInView(barChanged: boolean): void {
   const view = scroller.value;
   const box = playingBar.value;
   if (!view || !box) return;
-  if (props.playing && performance.now() < holdUntil) return;
+  const now = performance.now();
+  if (props.playing && (now < holdUntil || personScrolling(now))) return;
   if (view.scrollLeft === leftAtLastReport) scrollingTo = null;
   leftAtLastReport = view.scrollLeft;
   const visibleWidth = view.clientWidth - labelWidth.value;
@@ -234,7 +245,7 @@ onBeforeUnmount(() => {
       ref="scroller"
       class="drum-tab-scroll"
       @scroll.passive="onScroll"
-      @wheel.passive="noteInput"
+      @wheel.passive="noteWheel"
       @keydown="noteInput"
       @pointerdown.self="pressScrollBar"
       @touchstart.passive="startTouch"
