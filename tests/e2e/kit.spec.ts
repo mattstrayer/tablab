@@ -362,3 +362,29 @@ test('shows the named sounds beside the kit in a window 520 px tall, and no stri
   await expect(page.locator('[data-piece]')).toHaveCount(8);
   await expect(page.getByTestId('kit-other')).toBeHidden();
 });
+
+// Task goal: in a window taller than 520 px the strip showed its title with no names under the kit for a track
+// played only on the kit's pieces, such as the accents sample, and its title was set in stretched capitals.
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 393, height: 852 },
+]) {
+  test(`shows the strip of named sounds, titled in sentence case, only for a track that plays such sounds in a ${size.width} by ${size.height} window`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+    await expect(otherItems(page)).toHaveCount(8);
+    await expect(page.getByTestId('kit-other')).toBeVisible();
+    const title = page.locator('.kit-other-title');
+    // innerText is the text as drawn, with any text-transform applied.
+    await expect(title).toHaveText('Other', { useInnerText: true });
+    expect(await title.evaluate((element) => getComputedStyle(element).letterSpacing)).toBe('normal');
+
+    await page.getByTestId('file-input').setInputFiles('tests/fixtures/accents.gp');
+    await expect(page.getByTestId('file-name')).toHaveText('accents.gp');
+    // The big kit's further pieces go once the accents sample, which plays only a five-piece kit, is followed.
+    await expect(page.locator('[data-piece]')).toHaveCount(8);
+    await expect(otherItems(page)).toHaveCount(0);
+    await expect(page.getByTestId('kit-other')).toBeHidden();
+  });
+}

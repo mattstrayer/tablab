@@ -524,13 +524,19 @@ test('text and control outlines meet WCAG AA contrast, also when a toggle is on'
 
   const text = await contrastReadings(
     page,
-    ['.brand', '.file-name', '.track-picker span', 'select', '.button', '.clock', '.bar-readout', '.speed-value', '.field span', 'input[type=number]', '.sound-status', '.kit-other-title'],
+    ['.brand', '.file-name', '.track-picker span', 'select', '.button', '.clock', '.bar-readout', '.speed-value', '.field span', 'input[type=number]', '.sound-status'],
     [],
   );
   const outlines = await contrastReadings(page, [], ['.button', 'select', 'input[type=number]']);
+  // This file's drums play only the kit's pieces, which shows no strip of named sounds; the big kit's show it.
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.getByTestId('kit-other-item')).toHaveCount(8);
+  const stripTitle = await contrastReadings(page, ['.kit-other-title'], []);
 
   expect(text.length).toBeGreaterThan(15);
   expect(text.filter((reading) => reading.ratio < 4.5)).toEqual([]);
+  expect(stripTitle).toHaveLength(1);
+  expect(stripTitle[0].ratio).toBeGreaterThanOrEqual(4.5);
   expect(outlines.length).toBeGreaterThan(8);
   expect(outlines.filter((reading) => reading.ratio < 3)).toEqual([]);
 });

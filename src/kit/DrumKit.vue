@@ -641,10 +641,13 @@ const jingles = computed(() => {
   color: var(--muted);
 }
 
+/* A track with no sound the kit lacks a piece for has nothing to list, so the strip and its title go. */
+.kit-other[data-empty='true'] {
+  display: none;
+}
+
 .kit-other-title {
   font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .kit-other-list {
@@ -707,8 +710,7 @@ const jingles = computed(() => {
   white-space: nowrap;
 }
 
-/* A window this short has little height for the kit but width to spare beside it, so the names go there. A
-   track with no such sounds leaves the kit alone in the middle. */
+/* A window this short has little height for the kit but width to spare beside it, so the names go there. */
 @media (max-height: 520px) {
   .kit-panel {
     flex-direction: row;
@@ -726,10 +728,6 @@ const jingles = computed(() => {
     flex: 0 1 auto;
     width: auto;
     min-width: 0;
-  }
-
-  .kit-other[data-empty='true'] {
-    display: none;
   }
 }
 
