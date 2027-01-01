@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { midi, synth } from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
-import { lightForNoteKey } from '../../src/kit/mapping';
+import { lightForNoteKey, type PieceId } from '../../src/kit/mapping';
 import { KIT_SOUNDS } from '../../src/player/kitSounds';
 
 // Kit sound request: free drum kit sounds, with a couple of options such as rock and jazz, so the kit sounds
@@ -14,8 +14,15 @@ const SAMPLE_RATE = 44_100;
 const FORTE = 95;
 // General MIDI names percussion on keys 27 to 87, and GeneralUser GS plays every one of them.
 const PERCUSSION_KEYS = Array.from({ length: 87 - 27 + 1 }, (_unused, index) => 27 + index);
-const PIECE_KEYS = PERCUSSION_KEYS.filter((key) => lightForNoteKey(key).kind === 'piece');
-const OTHER_KEYS = PERCUSSION_KEYS.filter((key) => lightForNoteKey(key).kind === 'other');
+// A recorded kit is a drum kit: its drums and cymbals are recorded. The cowbell and the tambourine, which the
+// kit draws when a track plays them, keep the GeneralUser GS sound with the rest of the percussion.
+const UNRECORDED_PIECES: ReadonlySet<PieceId> = new Set<PieceId>(['cowbell', 'tambourine']);
+function isRecorded(key: number): boolean {
+  const light = lightForNoteKey(key);
+  return light.kind === 'piece' && !UNRECORDED_PIECES.has(light.piece);
+}
+const RECORDED_KEYS = PERCUSSION_KEYS.filter(isRecorded);
+const OTHER_KEYS = PERCUSSION_KEYS.filter((key) => !isRecorded(key));
 
 const fileBytes = (path: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../${path}`, import.meta.url)));
 const generalUser = fileBytes('node_modules/@coderline/alphatab/dist/soundfont/default.sf3');
@@ -72,11 +79,11 @@ describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sou
   const kitBytes = fileBytes(`public/${kit.file}`);
   const kitHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser, kitBytes], key)]));
 
-  it('plays a recording of its own, not the GeneralUser GS sound, for every piece of the drawn kit', () => {
+  it('plays a recording of its own, not the GeneralUser GS sound, for every drum and cymbal of the drawn kit', () => {
     // A key left on the GeneralUser GS sound reads 1. A recording of a drum tuned like the GeneralUser GS one reads
     // highest of a kit's own sounds: the Metal and Studio snares ring at 210 and 204 Hz beside its 206 Hz and read
     // 0.59 and 0.58. No other key reads above 0.32.
-    const alike = PIECE_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.9);
+    const alike = RECORDED_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.9);
     expect(alike).toEqual([]);
   });
 
@@ -86,7 +93,7 @@ describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sou
     expect(silent).toEqual([]);
   });
 
-  it('keeps the GeneralUser GS sound for every key that is not a piece of the drawn kit', () => {
+  it('keeps the GeneralUser GS sound for every key that is not a drum or cymbal of the drawn kit', () => {
     const changed = OTHER_KEYS.filter((key) => likeness(kitHits.get(key)!, generalUserHits.get(key)!) < 0.999);
     expect(changed).toEqual([]);
   });

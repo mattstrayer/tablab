@@ -25,7 +25,7 @@
       <li>
         <b>GeneralUser GS</b> version 2.0.3, by S. Christian Collins, is the sound font the band plays with, and the
         drums too when the kit sound is General MIDI. The recorded kit sounds keep its percussion for every sound
-        that is not a piece of the drawn kit, such as a cowbell, and for the click. It is licensed under the
+        that is not a drum or cymbal of the drawn kit, such as a cowbell, and for the click. It is licensed under the
         GeneralUser GS License v2.0.
         Website: <a href="https://www.schristiancollins.com/generaluser.php">schristiancollins.com</a>.
         Licence text: <a href="licences/GeneralUser-GS-licence.txt">GeneralUser GS License v2.0</a>.

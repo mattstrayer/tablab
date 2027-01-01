@@ -1,9 +1,10 @@
 // Builds the drum kit sound fonts in public/kits from recorded samples: `pnpm make-kits`.
 //
-// Each kit is a small SF3 file with one percussion preset. The keys of the drawn kit play samples of a sample
-// library, or of two for a piece the first does not record, mixed from its microphones to mono; every other
-// General MIDI percussion key keeps the sound of GeneralUser GS, copied unchanged from alphaTab's default sound
-// font. The player loads a kit after that font, and alphaTab plays a preset from the sound font loaded last.
+// Each kit is a small SF3 file with one percussion preset. The keys of the drawn kit's drums and cymbals play
+// samples of a sample library, or of two for a piece the first does not record, mixed from its microphones to
+// mono; every other General MIDI percussion key keeps the sound of GeneralUser GS, copied unchanged from alphaTab's
+// default sound font. The player loads a kit after that font, and alphaTab plays a preset from the sound font
+// loaded last.
 //
 // Every kit key is balanced to the loudness of the GeneralUser GS key it replaces, measured through alphaTab's
 // own synthesizer. A recorded hit has a sharper peak than a GeneralUser GS one, so at full level it is still a
