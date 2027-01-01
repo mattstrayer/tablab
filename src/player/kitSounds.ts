@@ -6,8 +6,8 @@ export interface KitSound {
   id: string;
   label: string;
   /**
-   * The kit's sound font, under the site's base: recorded sounds for the drums and cymbals of the drawn kit,
-   * built by `pnpm make-kits`. Null for the percussion of GeneralUser GS itself, which needs no file of its own.
+   * The kit's sound font, under the site's base: recorded sounds for the pieces of the drawn kit, built by
+   * `pnpm make-kits`. Null for the percussion of GeneralUser GS itself, which needs no file of its own.
    */
   file: string | null;
   /**

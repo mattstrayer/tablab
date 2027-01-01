@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 // or Agile Partners.
 // Kit sound request: each source of the recorded kit sounds and its licence is recorded, here where visitors read it.
 // More kit sounds request: the same for the Metal, Studio and Brushes kit sounds, two of them under CC BY 4.0,
-// which asks for this credit.
+// which asks for this credit. Big kit sounds: the same for the library of the recorded kits' tambourine.
 test('the About page credits every part with its source and licence, and links each licence text', async ({ page }) => {
   await page.goto('/#about');
   const about = page.getByTestId('about');
@@ -22,6 +22,7 @@ test('the About page credits every part with its source and licence, and links e
   await expect(kitSounds).toContainText('Big Rusty Drums by Karoryfer Samples');
   await expect(kitSounds).toContainText('Virtuosity Drums by Versilian Studios and Karoryfer Samples');
   await expect(kitSounds).toContainText('Swirly Drums by Karoryfer Samples');
+  await expect(kitSounds).toContainText('VCSL (Versilian Community Sample Library) by Versilian Studios');
   await expect(kitSounds).toContainText('MuldjordKit by Lars Muldjord and the DrumGizmo team');
   await expect(kitSounds).toContainText('DRSKit by the DrumGizmo team (Lars Muldjord and Bent Bisballe Nyeng) and Jes Eiler of DRSDrums');
   await expect(kitSounds).toContainText('Creative Commons Attribution 4.0 International (CC BY 4.0)');
@@ -31,6 +32,7 @@ test('the About page credits every part with its source and licence, and links e
     'github.com/sfzinstruments/karoryfer.swirly-drums',
     'github.com/sfzinstruments/DrumGizmo.MuldjordKit',
     'github.com/sfzinstruments/DrumGizmo.DRSKit',
+    'github.com/sgossner/VCSL',
   ]) {
     await expect(kitSounds.getByRole('link', { name: source })).toHaveAttribute('href', `https://${source}`);
   }

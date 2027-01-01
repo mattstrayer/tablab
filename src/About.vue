@@ -25,7 +25,7 @@
       <li>
         <b>GeneralUser GS</b> version 2.0.3, by S. Christian Collins, is the sound font the band plays with, and the
         drums too when the kit sound is General MIDI. The recorded kit sounds keep its percussion for every sound
-        that is not a drum or cymbal of the drawn kit, such as a cowbell, and for the click. It is licensed under the
+        that is not a piece of the drawn kit, such as a conga, and for the click. It is licensed under the
         GeneralUser GS License v2.0.
         Website: <a href="https://www.schristiancollins.com/generaluser.php">schristiancollins.com</a>.
         Licence text: <a href="licences/GeneralUser-GS-licence.txt">GeneralUser GS License v2.0</a>.
@@ -37,13 +37,16 @@
         <ul class="kit-sources">
           <li>
             Rock plays <b>Big Rusty Drums</b> by Karoryfer Samples, Jazz plays <b>Virtuosity Drums</b> by Versilian
-            Studios and Karoryfer Samples, and Brushes plays <b>Swirly Drums</b> by Karoryfer Samples. These
-            libraries are dedicated to the public domain under CC0 1.0 Universal.
+            Studios and Karoryfer Samples, and Brushes plays <b>Swirly Drums</b> by Karoryfer Samples. The Rock, Metal
+            and Studio kits play the cowbell of Virtuosity Drums, and every kit plays the tambourine of
+            <b>VCSL</b> (Versilian Community Sample Library) by Versilian Studios. These libraries are dedicated to the
+            public domain under CC0 1.0 Universal.
             Sources:
             <a href="https://github.com/sfzinstruments/karoryfer.big-rusty-drums">github.com/sfzinstruments/karoryfer.big-rusty-drums</a>,
-            <a href="https://github.com/sfzinstruments/virtuosity_drums">github.com/sfzinstruments/virtuosity_drums</a>
+            <a href="https://github.com/sfzinstruments/virtuosity_drums">github.com/sfzinstruments/virtuosity_drums</a>,
+            <a href="https://github.com/sfzinstruments/karoryfer.swirly-drums">github.com/sfzinstruments/karoryfer.swirly-drums</a>
             and
-            <a href="https://github.com/sfzinstruments/karoryfer.swirly-drums">github.com/sfzinstruments/karoryfer.swirly-drums</a>.
+            <a href="https://github.com/sgossner/VCSL">github.com/sgossner/VCSL</a>.
             Licence text: <a href="licences/CC0-1.0.txt">CC0 1.0 Universal</a>.
           </li>
           <li>

@@ -22,8 +22,13 @@ const PAN = {
   crash1: -34,
   crash2: 28,
   ride: 36,
+  // General MIDI's second ride stands on the left, past the hi-hat.
+  ride2: -50,
   china: 46,
   splash: -10,
+  // The cowbell is on a post clamped to the kick, and the tambourine on the hi-hat's rod.
+  cowbell: 0,
+  tambourine: -40,
 };
 
 /** Every hi-hat sound shares one exclusive class, so a closed or pedal hit ends a ringing open one. */
@@ -64,6 +69,37 @@ const virtuosity = (piece, articulation) => ({
   mics: VIRTUOSITY_MICS.map((mic) => ({ dir: `Samples/${mic}/${piece}`, gain: 1, prefix: `${mic}_` })),
   file: `${piece}_${articulation}`,
 });
+
+// The library's auxiliary percussion has close, mid, overhead and room microphones; its basic kit plays the close
+// and overhead ones at full level.
+const virtuosityPerc = (instrument, file) => ({
+  mics: [
+    { dir: `Samples/perc/close/${instrument}`, suffix: '_Close.wav', gain: 1 },
+    { dir: `Samples/perc/oh/${instrument}`, suffix: '_Overhead.wav', gain: 1 },
+  ],
+  file,
+});
+/** Virtuosity Drums' cowbell, struck, which the kits whose own library has none play. */
+const VIRTUOSITY_COWBELL = { source: VIRTUOSITY_DRUMS, ...virtuosityPerc('cowbell', 'Cowbell1_Normal_v{layer}_rr1'), layers: [1, 2, 3], seconds: 1 };
+
+/** @type {KitSource} */
+const VCSL = {
+  name: 'VCSL (Versilian Community Sample Library)',
+  author: 'Versilian Studios',
+  licence: 'CC0 1.0 Universal',
+  repository: 'https://github.com/sgossner/VCSL',
+  commit: '7f9e4b50cf48d03092cbcb8091c77bc67cd81409',
+};
+
+// No kit's own library has a tambourine struck as a drummer strikes one on a kit (Virtuosity Drums' is shaken), so
+// every kit plays VCSL's first tambourine struck, which it records with one pair of microphones.
+const VCSL_TAMBOURINE = {
+  source: VCSL,
+  mics: [{ dir: 'Idiophones/Struck Idiophones/Tambourine 1', suffix: '_Mid.wav', gain: 1 }],
+  file: 'Tamb1_Hit_v{layer}_rr1',
+  layers: [1, 2],
+  seconds: 1.5,
+};
 
 /** @type {KitSource} */
 const MULDJORD_KIT = {
@@ -133,7 +169,7 @@ const SWIRLY_KICK = { _beater: level(70), _reso: level(100) };
 const SWIRLY_SNARE = { _top: level(80), _btm: level(100) };
 const SWIRLY_TOM = { '': level(80) };
 const SWIRLY_FULL = { '': level(100) };
-const SWIRLY_ROOM = { snare: level(50), hihat: level(13), tom: level(35), cymbal: level(40) };
+const SWIRLY_ROOM = { snare: level(50), hihat: level(13), tom: level(35), cymbal: level(40), perc: level(10) };
 
 /**
  * `layers` are the library's velocity layers to keep, soft to loud; `file` has `{layer}` where the layer number goes.
@@ -164,8 +200,11 @@ export const KITS = [
       { name: 'Crash 17 sizzle', keys: [57], pan: PAN.crash2, mics: bigRusty('crash_sizzle_17/cr', RUSTY_CYMBAL), file: 'crs_vl{layer}_rr1.flac', layers: [2, 4, 6], seconds: 6 },
       { name: 'Ride bow', keys: [51], pan: PAN.ride, mics: bigRusty('ride_22/rd', RUSTY_CYMBAL), file: 'rd_vl{layer}_rr1.flac', layers: [3, 6, 8, 10], seconds: 5 },
       { name: 'Ride bell', keys: [53], pan: PAN.ride, mics: bigRusty('ride_22/bl', RUSTY_CYMBAL), file: 'rd_bl_vl{layer}_rr1.flac', layers: [2, 3, 4], seconds: 5 },
-      { name: 'Ride edge', keys: [59], pan: PAN.ride, mics: bigRusty('ride_22/ed', RUSTY_CYMBAL), file: 'rd_ed_vl{layer}_rr1.flac', layers: [2, 3, 4], seconds: 6 },
+      // General MIDI's second ride is the library's 19-inch sizzle ride.
+      { name: 'Sizzle ride', keys: [59], pan: PAN.ride2, mics: bigRusty('ride_sizzle_19/rd', RUSTY_CYMBAL), file: 'rds_vl{layer}_rr1.flac', layers: [3, 6, 8, 10], seconds: 6 },
       { name: 'China', keys: [52], pan: PAN.china, mics: bigRusty('china_18/cn', RUSTY_CYMBAL), file: 'cn_vl{layer}_rr1.flac', layers: [2, 4, 5], seconds: 5 },
+      { name: 'Cowbell', keys: [56], pan: PAN.cowbell, ...VIRTUOSITY_COWBELL },
+      { name: 'Tambourine', keys: [54], pan: PAN.tambourine, ...VCSL_TAMBOURINE },
     ],
   },
   {
@@ -192,8 +231,10 @@ export const KITS = [
       { name: 'Ride bow', keys: [51], pan: PAN.ride, ...virtuosity('ride', 'ride_vl{layer}_rr1.flac'), layers: [1, 2, 3], seconds: 5 },
       { name: 'Ride bell', keys: [53], pan: PAN.ride, ...virtuosity('ride', 'bell_vl{layer}_rr1.flac'), layers: [1, 2, 3], seconds: 5 },
       // General MIDI's second ride is the kit's flat ride, and its china the flat ride crashed on its edge.
-      { name: 'Flat ride', keys: [59], pan: PAN.ride, ...virtuosity('flatride', 'ride_vl{layer}_rr1.flac'), layers: [1, 2, 3], seconds: 6 },
+      { name: 'Flat ride', keys: [59], pan: PAN.ride2, ...virtuosity('flatride', 'ride_vl{layer}_rr1.flac'), layers: [1, 2, 3], seconds: 6 },
       { name: 'Flat ride crash', keys: [52], pan: PAN.china, ...virtuosity('flatride', 'crash_vl{layer}.flac'), layers: [2, 3, 4], seconds: 5 },
+      { name: 'Cowbell', keys: [56], pan: PAN.cowbell, ...VIRTUOSITY_COWBELL },
+      { name: 'Tambourine', keys: [54], pan: PAN.tambourine, ...VCSL_TAMBOURINE },
     ],
   },
   {
@@ -223,8 +264,10 @@ export const KITS = [
       { name: 'Ride bow', keys: [51], pan: PAN.ride, ...muldjord('RideR', { RideR: 1 }), layers: [1, 3, 6, 8], seconds: 5 },
       { name: 'Ride bell', keys: [53], pan: PAN.ride, ...muldjord('RideRBell', { RideR: 1 }), layers: [2, 4, 6, 8], seconds: 5 },
       // General MIDI's second ride is the kit's second ride cymbal.
-      { name: 'Left ride', keys: [59], pan: PAN.ride, ...muldjord('RideL', { RideL: 1 }), layers: [1, 3, 7, 10], seconds: 6 },
+      { name: 'Left ride', keys: [59], pan: PAN.ride2, ...muldjord('RideL', { RideL: 1 }), layers: [1, 3, 7, 10], seconds: 6 },
       { name: 'China', keys: [52], pan: PAN.china, ...muldjord('China'), layers: [2, 4, 6, 9], seconds: 5 },
+      { name: 'Cowbell', keys: [56], pan: PAN.cowbell, ...VIRTUOSITY_COWBELL },
+      { name: 'Tambourine', keys: [54], pan: PAN.tambourine, ...VCSL_TAMBOURINE },
     ],
   },
   {
@@ -254,8 +297,10 @@ export const KITS = [
       { name: 'Ride bell', keys: [53], pan: PAN.ride, ...drs('Ride_shank_bell', { Ride: 1 }), layers: [2, 4, 7, 9], seconds: 5 },
       // General MIDI's second ride is the ride with a sizzle chain on it, and its china, which the kit does not
       // have, the ride crashed with the shank of the stick.
-      { name: 'Sizzle ride', keys: [59], pan: PAN.ride, ...drs('Ride_tip_chain', { Ride: 1 }), layers: [2, 4, 7, 9], seconds: 6 },
+      { name: 'Sizzle ride', keys: [59], pan: PAN.ride2, ...drs('Ride_tip_chain', { Ride: 1 }), layers: [2, 4, 7, 9], seconds: 6 },
       { name: 'Crashed ride', keys: [52], pan: PAN.china, ...drs('Ride_shank', { Ride: 1 }), layers: [2, 5, 8, 11], seconds: 5 },
+      { name: 'Cowbell', keys: [56], pan: PAN.cowbell, ...VIRTUOSITY_COWBELL },
+      { name: 'Tambourine', keys: [54], pan: PAN.tambourine, ...VCSL_TAMBOURINE },
     ],
   },
   {
@@ -286,8 +331,10 @@ export const KITS = [
       // The library plays the ride with a brush on its bow only. The bell key plays it a fourth higher, which
       // pings as a bell does, and General MIDI's second ride a tone lower.
       { name: 'Ride high', keys: [tuned(53, 500)], pan: PAN.ride, sameSamplesAs: 'Ride' },
-      { name: 'Ride low', keys: [tuned(59, -200)], pan: PAN.ride, sameSamplesAs: 'Ride' },
+      { name: 'Ride low', keys: [tuned(59, -200)], pan: PAN.ride2, sameSamplesAs: 'Ride' },
       { name: 'China', keys: [52], pan: PAN.china, ...swirly('china', 'china', SWIRLY_FULL, SWIRLY_ROOM.cymbal), layers: [4, 8, 12], seconds: 5 },
+      { name: 'Cowbell', keys: [56], pan: PAN.cowbell, ...swirly('cowbell', 'cowbell', SWIRLY_FULL, SWIRLY_ROOM.perc), layers: [3, 5, 7, 9], seconds: 0.8 },
+      { name: 'Tambourine', keys: [54], pan: PAN.tambourine, ...VCSL_TAMBOURINE },
     ],
   },
 ];

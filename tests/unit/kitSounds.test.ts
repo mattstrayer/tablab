@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { midi, synth } from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
-import { lightForNoteKey, type PieceId } from '../../src/kit/mapping';
+import { layoutKit } from '../../src/kit/kitLayout';
+import { planKit } from '../../src/kit/kitPlan';
+import { lightForNoteKey } from '../../src/kit/mapping';
 import { KIT_SOUNDS } from '../../src/player/kitSounds';
 
 // Kit sound request: free drum kit sounds, with a couple of options such as rock and jazz, so the kit sounds
@@ -14,15 +16,8 @@ const SAMPLE_RATE = 44_100;
 const FORTE = 95;
 // General MIDI names percussion on keys 27 to 87, and GeneralUser GS plays every one of them.
 const PERCUSSION_KEYS = Array.from({ length: 87 - 27 + 1 }, (_unused, index) => 27 + index);
-// A recorded kit is a drum kit: its drums and cymbals are recorded. The cowbell and the tambourine, which the
-// kit draws when a track plays them, keep the GeneralUser GS sound with the rest of the percussion.
-const UNRECORDED_PIECES: ReadonlySet<PieceId> = new Set<PieceId>(['cowbell', 'tambourine']);
-function isRecorded(key: number): boolean {
-  const light = lightForNoteKey(key);
-  return light.kind === 'piece' && !UNRECORDED_PIECES.has(light.piece);
-}
-const RECORDED_KEYS = PERCUSSION_KEYS.filter(isRecorded);
-const OTHER_KEYS = PERCUSSION_KEYS.filter((key) => !isRecorded(key));
+const PIECE_KEYS = PERCUSSION_KEYS.filter((key) => lightForNoteKey(key).kind === 'piece');
+const OTHER_KEYS = PERCUSSION_KEYS.filter((key) => lightForNoteKey(key).kind === 'other');
 
 const fileBytes = (path: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../${path}`, import.meta.url)));
 const generalUser = fileBytes('node_modules/@coderline/alphatab/dist/soundfont/default.sf3');
@@ -73,17 +68,43 @@ function loudness(samples: Float32Array): number {
 
 const decibels = (gain: number): number => 20 * Math.log10(gain);
 
+type Side = 'left' | 'middle' | 'right';
+
+/** Where a hit is heard: on the side whose channel is more than 3 dB louder than the other's, or else in the middle. */
+function sideHeard(samples: Float32Array): Side {
+  let left = 0;
+  let right = 0;
+  for (let i = 0; i < samples.length; i += 2) {
+    left += samples[i] * samples[i];
+    right += samples[i + 1] * samples[i + 1];
+  }
+  const balance = 10 * Math.log10(right / left);
+  return balance > 3 ? 'right' : balance < -3 ? 'left' : 'middle';
+}
+
+// A kit with both rides. The drawing's x runs right from the middle of the kit, where the kick is: a piece over
+// the kick is in the middle.
+const TWO_RIDE_KIT = layoutKit(planKit([lightForNoteKey(51), lightForNoteKey(59)]).pieces);
+function sideDrawn(key: number): Side {
+  const light = lightForNoteKey(key);
+  const x = TWO_RIDE_KIT.cymbals.find((cymbal) => light.kind === 'piece' && cymbal.id === light.piece)!.cx;
+  const kick = TWO_RIDE_KIT.kicks[0].r;
+  return x > kick ? 'right' : x < -kick ? 'left' : 'middle';
+}
+// General MIDI's Ride Cymbal 1, Ride Bell and Ride Cymbal 2.
+const RIDE_KEYS = [51, 53, 59];
+
 const generalUserHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser], key)]));
 
 describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sound', (kit) => {
   const kitBytes = fileBytes(`public/${kit.file}`);
   const kitHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser, kitBytes], key)]));
 
-  it('plays a recording of its own, not the GeneralUser GS sound, for every drum and cymbal of the drawn kit', () => {
+  it('plays a recording of its own, not the GeneralUser GS sound, for every piece of the drawn kit', () => {
     // A key left on the GeneralUser GS sound reads 1. A recording of a drum tuned like the GeneralUser GS one reads
     // highest of a kit's own sounds: the Metal and Studio snares ring at 210 and 204 Hz beside its 206 Hz and read
     // 0.59 and 0.58. No other key reads above 0.32.
-    const alike = RECORDED_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.9);
+    const alike = PIECE_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.9);
     expect(alike).toEqual([]);
   });
 
@@ -93,9 +114,16 @@ describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sou
     expect(silent).toEqual([]);
   });
 
-  it('keeps the GeneralUser GS sound for every key that is not a drum or cymbal of the drawn kit', () => {
+  it('keeps the GeneralUser GS sound for every key that is not a piece of the drawn kit', () => {
     const changed = OTHER_KEYS.filter((key) => likeness(kitHits.get(key)!, generalUserHits.get(key)!) < 0.999);
     expect(changed).toEqual([]);
+  });
+
+  // Big kit sounds: the recorded kits played General MIDI's second ride on the right, beside the first, where the kit
+  // draws it on the left. A track's one ride, Ride Cymbal 2 included, plays on the first ride's keys.
+  it('plays each ride from the side the kit draws it', () => {
+    const heard = RIDE_KEYS.map((key) => `${key} ${sideHeard(kitHits.get(key)!)}`);
+    expect(heard).toEqual(RIDE_KEYS.map((key) => `${key} ${sideDrawn(key)}`));
   });
 
   it('is as loud as General MIDI on every key once the player applies its gain', () => {
