@@ -150,4 +150,17 @@ describe('practice settings', () => {
     practice.setSpeed(60);
     expect(practice.loopOn.value).toBe(true);
   });
+
+  it('shows the tempo of the bar that plays with the speed applied, and none before a file is open', () => {
+    const { practice } = practiceWithFourBars();
+    expect(practice.tempoBpm.value).toBeNull();
+    practice.onScore(4, { tempos: [92, 92, 120, 80], sections: [] });
+    expect(practice.tempoBpm.value).toBe(92);
+    practice.setSpeed(75);
+    expect(practice.tempoBpm.value).toBe(69);
+    practice.onBar(3);
+    expect(practice.tempoBpm.value).toBe(90);
+    practice.onScore(2);
+    expect(practice.tempoBpm.value).toBeNull();
+  });
 });

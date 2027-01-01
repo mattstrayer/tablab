@@ -16,6 +16,8 @@
 //                        the bell tree, a crash with the reverse cymbal
 //   accents.gp           accents on strokes other than a plain hit, and grace notes before strokes other than a
 //                        plain drum hit
+//   sections-and-tempo.gp  six bars at 92 BPM that name three sections, Intro, Verse and Chorus, and change the tempo
+//                        to 120 BPM at the Verse and to 80 BPM at the Chorus
 //   ride-groove-gp6.gpx  a Guitar Pro 6 file: a groove on its one ride that plays the middle, the edge and the bell
 import { writeFileSync } from 'node:fs';
 import { importer, exporter } from '@coderline/alphatab';
@@ -36,6 +38,23 @@ const GUITAR_AND_DRUMS_TEX = `
 \\ts (4 4)
 :4 (kickhit hihatclosed) (snarehit hihatclosed) (kickhit hihatclosed) (snarehit hihatclosed) |
 (kickhit hihatclosed) (snarehit hihatclosed) (kickhit hihatclosed) (snarehit hihatclosed) |
+`;
+
+const SECTIONS_AND_TEMPO_TEX = `
+\\title "Kitlight sections and tempo sample"
+\\tempo 92
+\\track ("Drums" "dr")
+\\instrument percussion
+\\staff {score}
+\\clef neutral
+\\articulation defaults
+\\ts (4 4)
+\\section "Intro" :4 (kickhit hihatclosed) hihatclosed (snarehit hihatclosed) hihatclosed |
+(kickhit hihatclosed) hihatclosed (snarehit hihatclosed) hihatclosed |
+\\section "Verse" \\tempo 120 (kickhit hihatclosed) hihatclosed (snarehit hihatclosed) hihatclosed |
+(kickhit hihatclosed) hihatclosed (snarehit hihatclosed) hihatclosed |
+\\section "Chorus" \\tempo 80 (kickhit hihatclosed) hihatclosed (snarehit hihatclosed) hihatclosed |
+(kickhit hihatclosed) hihatclosed (snarehit hihatclosed) hihatclosed |
 `;
 
 // alphaTab's default kit plays Ride (edge) on key 51, the key of Ride (middle), the bow.
@@ -311,4 +330,5 @@ write('own-names-kit.gp', OWN_NAMES_KIT_TEX, OWN_NAMES);
 write('rudiments.gp', RUDIMENTS_TEX);
 write('shared-keys.gp', SHARED_KEYS_TEX);
 write('accents.gp', ACCENTS_TEX);
+write('sections-and-tempo.gp', SECTIONS_AND_TEMPO_TEX);
 writeBytes('ride-groove-gp6.gpx', gpxContainer('score.gpif', Buffer.from(gp6Score('Kitlight Guitar Pro 6 ride sample', GP6_RIDE_GROOVE), 'utf8')));

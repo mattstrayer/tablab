@@ -65,7 +65,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
         positionMs.value = 0;
         hasDrums.value = info.hasDrums;
         hasBand.value = info.hasBand;
-        practice.onScore(info.barCount);
+        practice.onScore(info.barCount, { tempos: info.tempos, sections: info.sections });
       },
       onBar: practice.onBar,
       onLoopRange: practice.onLoopRange,

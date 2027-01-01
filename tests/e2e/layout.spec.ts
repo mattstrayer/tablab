@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openMix } from './mix';
 import { lineStartNumbers } from './notation';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -96,11 +97,11 @@ test('the score title fits inside the notation box at 768x1024', async ({ page }
     .toBeGreaterThanOrEqual(0);
 });
 
-// Task goal (1) and (3): on a desktop the transport bar shows every practice control.
+// Task goal (1) and (3): on a desktop the transport bar shows every practice control, and Mix opens the drum mute and the volumes.
 test('every transport control is on screen on a desktop', async ({ page }) => {
   await openWithBand(page);
   const transport = await boxOf(page.getByTestId('transport'));
-  for (const testId of ['play-button', 'slower', 'speed-slider', 'faster', 'metronome', 'loop', 'loop-from', 'loop-to', 'count-in', 'mute-drums', 'drums-volume', 'band-volume']) {
+  for (const testId of ['previous-bar', 'play-button', 'next-bar', 'slower', 'speed-slider', 'faster', 'metronome', 'loop', 'loop-from', 'loop-to', 'count-in', 'mix']) {
     const box = await boxOf(page.getByTestId(testId));
     expect(box.x, testId).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, testId).toBeLessThanOrEqual(1280);
@@ -108,17 +109,83 @@ test('every transport control is on screen on a desktop', async ({ page }) => {
     expect(box.y + box.height, testId).toBeLessThanOrEqual(transport.y + transport.height);
   }
   await expect(page.getByTestId('more')).toBeHidden();
+
+  // The mix is behind its button, and opens over the kit above the bar.
+  for (const testId of ['mute-drums', 'drums-volume', 'band-volume']) await expect(page.getByTestId(testId), testId).toBeHidden();
+  await openMix(page);
+  const panel = await boxOf(page.getByTestId('mix-panel'));
+  expect(panel.y + panel.height).toBeLessThanOrEqual(transport.y);
+  for (const testId of ['mute-drums', 'drums-volume', 'band-volume']) {
+    const box = await boxOf(page.getByTestId(testId));
+    expect(box.x, testId).toBeGreaterThanOrEqual(panel.x);
+    expect(box.x + box.width, testId).toBeLessThanOrEqual(panel.x + panel.width);
+    expect(box.y, testId).toBeGreaterThanOrEqual(panel.y);
+    expect(box.y + box.height, testId).toBeLessThanOrEqual(panel.y + panel.height);
+  }
 });
 
-// UI task: the controls stand in groups that stay whole when the bar wraps. Loop keeps its two bars beside it,
-// the volumes stay together, and down to a window 900px wide the bar takes two rows.
+// Transport task: from 1024px wide the controls stand in one row of three parts. The bar and the time are at the left,
+// the previous bar, Play and the next bar in the middle, the speed, Loop with its bars, Click, Count-in and Mix at the
+// right. Play is 48px tall, taller than every other control, and the bar is no taller than it and its padding need.
+for (const size of [
+  { width: 2560, height: 1440 },
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+]) {
+  test(`desktop window ${size.width}x${size.height}: the transport is one row of three parts with a 48px Play`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openWithBand(page);
+    const box = (testId: string) => boxOf(page.getByTestId(testId));
+    const play = await box('play-button');
+    const transport = await box('transport');
+    const middle = (b: Box) => b.y + b.height / 2;
+
+    expect(play.height).toBeCloseTo(48, 0);
+    expect(transport.height).toBeLessThanOrEqual(72);
+    for (const testId of ['bar', 'position', 'previous-bar', 'next-bar', 'slower', 'speed-slider', 'faster', 'speed-value', 'tempo', 'loop', 'loop-from', 'loop-to', 'metronome', 'count-in', 'mix']) {
+      const other = await box(testId);
+      expect(Math.abs(middle(other) - middle(play)), `${testId} on Play's row`).toBeLessThanOrEqual(20);
+      if (!['bar', 'position', 'speed-value', 'tempo', 'speed-slider'].includes(testId)) expect(other.height, `${testId} shorter than Play`).toBeLessThan(play.height);
+      expect(other.x + other.width, `${testId} inside the window`).toBeLessThanOrEqual(size.width - 8);
+    }
+
+    // Left to right: the bar and the time, the bar buttons around Play, then the practice controls.
+    const order = ['bar', 'previous-bar', 'play-button', 'next-bar', 'slower', 'speed-slider', 'faster', 'speed-value', 'loop', 'loop-from', 'loop-to', 'metronome', 'count-in', 'mix'];
+    let right = 0;
+    for (const testId of order) {
+      const b = await box(testId);
+      expect(b.x, `${testId} right of the one before`).toBeGreaterThanOrEqual(right - 1);
+      right = b.x + b.width;
+    }
+    expect((await box('position')).x, 'the time stands under the bar').toBeCloseTo((await box('bar')).x, 0);
+    expect((await box('position')).y).toBeGreaterThan((await box('bar')).y);
+
+    // The bar is in larger type than the time.
+    const fontSize = (testId: string) => page.getByTestId(testId).evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(await fontSize('bar')).toBeGreaterThan(await fontSize('position'));
+    expect(await pageScrolls(page)).toBe(false);
+  });
+}
+
+// On a window wide enough for both sides, Play is in the middle of the bar.
+test('Play is in the middle of the bar on a 2560px window', async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await openWithBand(page);
+  const play = await boxOf(page.getByTestId('play-button'));
+  expect(Math.abs(play.x + play.width / 2 - 1280)).toBeLessThanOrEqual(2);
+});
+
+// UI task: the controls stand in groups that stay whole when the bar wraps. Loop keeps its two bars beside it, and
+// from 1024px wide the bar takes one row, down to a window 900px wide two.
 for (const size of [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
   { width: 1000, height: 700 },
   { width: 900, height: 700 },
 ]) {
-  test(`desktop window ${size.width}x${size.height}: Loop stands beside its bars and the bar takes two rows`, async ({ page }) => {
+  test(`desktop window ${size.width}x${size.height}: Loop stands beside its bars and the bar takes ${size.width >= 1024 ? 'one row' : 'two rows'}`, async ({ page }) => {
     await page.setViewportSize(size);
     await openWithBand(page);
     const middle = async (testId: string) => {
@@ -129,16 +196,13 @@ for (const size of [
     const loop = await boxOf(page.getByTestId('loop'));
     const from = await boxOf(page.getByTestId('loop-from'));
     expect(from.x, 'From bar right of Loop').toBeGreaterThan(loop.x + loop.width);
-    // The word "From bar" and a group's gap are all that stand between them.
-    expect(from.x - (loop.x + loop.width), 'From bar beside Loop').toBeLessThan(100);
+    // A group's gap is all that stands between them.
+    expect(from.x - (loop.x + loop.width), 'From bar beside Loop').toBeLessThan(24);
     for (const testId of ['loop-from', 'loop-to']) expect(await middle(testId), testId).toBeCloseTo(await middle('loop'), 0);
-    for (const testId of ['drums-volume', 'band-volume']) expect(await middle(testId), testId).toBeCloseTo(await middle('mute-drums'), 0);
 
     const rows = new Set<number>();
-    for (const testId of ['play-button', 'speed-slider', 'loop', 'metronome', 'count-in', 'mute-drums', 'band-volume']) {
-      rows.add(Math.round(await middle(testId)));
-    }
-    expect(rows.size, 'rows of the bar').toBeLessThanOrEqual(2);
+    for (const testId of ['speed-slider', 'loop', 'metronome', 'count-in', 'mix']) rows.add(Math.round(await middle(testId)));
+    expect(rows.size, 'rows of the practice controls').toBeLessThanOrEqual(size.width >= 1024 ? 1 : 2);
     const bar = await boxOf(page.getByTestId('bar-slider'));
     const transport = await boxOf(page.getByTestId('transport'));
     // The bar slider lies along the bar's top edge and is no row of its own.
@@ -147,8 +211,45 @@ for (const size of [
   });
 }
 
+// Transport task: the kit's sound is picked in the top right corner of the kit, not in the top bar.
+test('Kit sound is in the top right corner of the kit, beside nothing in the top bar', async ({ page }) => {
+  await openWithBand(page);
+  const kit = await boxOf(page.getByTestId('kit'));
+  const picker = await boxOf(page.getByTestId('kit-sound'));
+  const topbar = await boxOf(page.locator('.topbar'));
+  expect(picker.x + picker.width).toBeGreaterThan(kit.x + kit.width - 32);
+  expect(picker.x + picker.width).toBeLessThanOrEqual(kit.x + kit.width);
+  expect(picker.y).toBeGreaterThanOrEqual(kit.y);
+  expect(picker.y + picker.height).toBeLessThan(kit.y + 60);
+  expect(picker.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
+  await expect(page.locator('.topbar').getByTestId('kit-sound')).toHaveCount(0);
+});
+
 // Small-screen task: WebKit on a Mac drew the desktop's selects 23px tall, as it ignores min-height on a styled
 // select; they are to be at least the 36px the stylesheet names for every control.
+// Transport task: the failed-sound line keeps its place, in its own line above the row, across the bar's full width.
+test.describe('desktop: when the sound cannot load', () => {
+  // The service worker fetches the sound font itself, out of reach of page.route.
+  test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+
+  test('the bar says so on a line of its own above the three parts', async ({ page }) => {
+    await page.route('**/soundfont/default.sf3', (route) => route.abort());
+    await page.goto('/');
+    const status = page.getByTestId('sound-status');
+    await expect(status).toHaveText('Sound could not load. Reload the page to try again.');
+
+    const note = await boxOf(status);
+    const transport = await boxOf(page.getByTestId('transport'));
+    const play = await boxOf(page.getByTestId('play-button'));
+    const bar = await boxOf(page.getByTestId('bar'));
+    expect(note.y).toBeGreaterThanOrEqual(transport.y);
+    expect(note.y + note.height).toBeLessThanOrEqual(Math.min(play.y, bar.y));
+    expect(note.x).toBeGreaterThanOrEqual(0);
+    expect(note.x + note.width).toBeLessThanOrEqual(1440);
+    expect(await pageScrolls(page)).toBe(false);
+  });
+});
+
 test('the track and kit sound selects are at least 36px tall on a desktop', async ({ page }) => {
   await openWithBand(page);
   for (const testId of ['track-picker', 'kit-sound']) {

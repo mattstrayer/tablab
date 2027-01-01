@@ -55,7 +55,7 @@ test.describe('portrait: before the sound is ready', () => {
   test('while it loads, Play turns a ring and no note stands over the kit', async ({ page }) => {
     await page.route('**/soundfont/default.sf3', () => {});
     await page.goto('/');
-    await expect(page.getByTestId('bar')).toHaveText('Bar 1 / 4');
+    await expect(page.getByTestId('bar')).toHaveText('Bar 1 of 4');
     await expect(page.getByTestId('play-button')).toHaveAttribute('aria-busy', 'true');
     const note = await boxOf(page.getByTestId('sound-status'));
     expect(note.width).toBeLessThanOrEqual(1);
@@ -298,7 +298,7 @@ test('portrait: tapping a bar in the drum tab moves playback to it', async ({ pa
   await page.getByTestId('show-tab').tap();
   const point = await barPoint(page, 2);
   await page.touchscreen.tap(point.x, point.y);
-  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 of 4');
   await expect(page.getByTestId('tab-cursor')).toHaveAttribute('data-bar', '2');
 });
 

@@ -11,6 +11,7 @@ import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
 import { doubleKickTracks, drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, playOneRideOnFirstRideKeys, routeDoubleKicks, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import { planKit, type KitPlan } from '../kit/kitPlan';
 import type { KitLight } from '../kit/mapping';
+import { barTempos, sectionMarks, type SectionMark } from '../practice/marks';
 import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
 import type { PracticeSettings } from '../practice/settings';
 import { QUARTER_NOTE_TICKS, drumTabOf, type DrumTab, type TabCursor } from '../tab/drumTab';
@@ -35,6 +36,10 @@ export interface EngineEvents {
     tracks: TrackChoice[];
     selectedTrack: number;
     barCount: number;
+    /** The tempo in force as each bar starts. */
+    tempos: number[];
+    /** The bars that start a section the file names. */
+    sections: SectionMark[];
     hasDrums: boolean;
     hasBand: boolean;
   }): void;
@@ -535,6 +540,8 @@ export class KitlightEngine {
       tracks: trackChoices(score.tracks),
       selectedTrack: selected,
       barCount: score.masterBars.length,
+      tempos: barTempos(score),
+      sections: sectionMarks(score.masterBars),
       hasDrums: score.tracks.some(isPercussionTrack),
       hasBand: score.tracks.some((track) => !isPercussionTrack(track)),
     });

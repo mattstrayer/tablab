@@ -56,9 +56,11 @@ body {
   height: 100%;
   /* The kit's height as a share of the window; shorter windows give it less. A drum tab with more
      lines than fit beside a kit that tall takes some of it, so every line of the kit's pieces shows
-     in rows of the tab's least height, 12px. 279px is what the bars, paddings and the tab's header
-     take, 56 + 103 + 52 + 24 + 36, and 8 more for the last line's letters, which are taller than its row. */
-  --kit-height: clamp(24vh, calc(100vh - 279px - var(--tab-kit-lines, 0) * 12px), 40vh);
+     in rows of the tab's least height, 12px. 176px is what the bars, paddings and the tab's header take
+     besides the transport, 56 + 52 + 24 + 36, and 8 more for the last line's letters, which are taller
+     than its row. */
+  --transport-height: 103px;
+  --kit-height: clamp(24vh, calc(100vh - 176px - var(--transport-height) - var(--tab-kit-lines, 0) * 12px), 40vh);
 }
 
 .topbar,
@@ -150,17 +152,6 @@ body {
   }
 
   .topbar .track-picker span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
-/* A top bar this narrow, such as a small phone held sideways, has no room for the words; the control keeps them as its name. */
-@media (max-width: 760px) {
-  .topbar .kit-sound-picker span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -467,9 +458,21 @@ input:disabled {
 }
 
 .transport-main,
+.transport-left,
+.transport-centre,
+.transport-right,
 .transport-more,
-.compact-controls {
+.compact-controls,
+.bar-slot,
+.speed-readout {
   display: contents;
+}
+
+/* The bar buttons, the tempo under the speed and the Mix button belong to the bar that holds every control. */
+.bar-step,
+.tempo,
+.mix-wrap {
+  display: none;
 }
 
 .group {
@@ -1042,4 +1045,339 @@ input:disabled {
   .app[data-short='true'] .kit-panel { flex-direction: row; gap: 16px; }
   .app[data-short='true'] .kit { flex: none; max-width: 66%; }
   .app[data-short='true'] .kit-other { width: auto; min-width: 0; }
+}
+
+/* The transport where the bar holds every control: one row in three parts. The bar and the time stand at the left,
+   the bar buttons and Play in the middle, the practice controls at the right. A window with room lets the
+   sides take an equal share, which puts Play in the middle of the bar; with less, the left part takes what the
+   right one leaves, and Play stands between them. */
+.app[data-controls='bar'] {
+  --transport-height: 103px;
+}
+
+@media (min-width: 1024px) {
+  .app[data-controls='bar'] {
+    /* Play's height, and the padding above and below it. */
+    --transport-height: 70px;
+  }
+}
+
+.app[data-controls='bar'] .transport-more {
+  display: none;
+}
+
+.app[data-controls='bar'] .transport-main {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  column-gap: 16px;
+}
+
+.app[data-controls='bar'] .transport-left,
+.app[data-controls='bar'] .transport-centre,
+.app[data-controls='bar'] .transport-right {
+  display: flex;
+  align-items: center;
+  grid-row: 2;
+}
+
+.app[data-controls='bar'] .transport-left {
+  grid-column: 1;
+}
+
+.app[data-controls='bar'] .transport-centre {
+  grid-column: 2;
+  gap: 8px;
+}
+
+.app[data-controls='bar'] .transport-right {
+  grid-column: 3;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+
+/* A sound that could not load is written on a line above the three parts. */
+.app[data-controls='bar'] .sound-status[data-state='failed'] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  order: 0;
+  margin-bottom: 8px;
+}
+
+.app[data-controls='bar'] .bar-step {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 40px;
+}
+
+.app[data-controls='bar'] .button.play {
+  min-height: 48px;
+  min-width: 112px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-size: 1.05rem;
+}
+
+.app[data-controls='bar'] .play .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The bar in larger type over the time. */
+.app[data-controls='bar'] .readout {
+  flex-direction: column-reverse;
+  min-width: 8.5rem;
+  line-height: 1.2;
+}
+
+.app[data-controls='bar'] .bar-readout {
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.app[data-controls='bar'] .clock {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* The speed shows the percent over the tempo it makes, in the width of a three-figure tempo. */
+.app[data-controls='bar'] .speed-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.6rem;
+  line-height: 1.2;
+}
+
+.app[data-controls='bar'] .speed-value {
+  min-width: 0;
+}
+
+.app[data-controls='bar'] .tempo {
+  display: block;
+  min-height: 1.2em;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Loop's bars are two bare numbers with a dash between them; each keeps its words as its name. */
+.app[data-controls='bar'] .loop-bars {
+  gap: 8px;
+}
+
+.app[data-controls='bar'] .loop-bars .field {
+  position: relative;
+  gap: 8px;
+}
+
+.app[data-controls='bar'] .loop-bars .field span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.app[data-controls='bar'] .loop-bars .field:last-child::before {
+  content: '–';
+}
+
+.app[data-controls='bar'] .loop-bars input[type='number'] {
+  width: 3.4rem;
+}
+
+.app[data-controls='bar'] .button {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.app[data-controls='bar'] .button.step {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.app[data-controls='bar'] .mix-wrap {
+  display: block;
+}
+
+/* Mix opens over the kit, above the bar's right end. */
+.app[data-controls='bar'] .mix-panel {
+  display: none;
+  position: absolute;
+  right: 16px;
+  bottom: calc(100% + 12px);
+  z-index: 1010;
+  width: 21rem;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.app[data-controls='bar'] .mix-panel.open {
+  display: block;
+}
+
+.app[data-controls='bar'] .mix-button[aria-expanded='true'] {
+  border-color: var(--text);
+  background-color: var(--raised-hover);
+}
+
+.app[data-controls='bar'] .mix-panel .mix {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.app[data-controls='bar'] .mix-panel .slider-field {
+  justify-content: space-between;
+}
+
+.app[data-controls='bar'] .mix-panel .slider-field span {
+  white-space: nowrap;
+}
+
+.app[data-controls='bar'] .mix-panel .slider-field input[type='range'] {
+  width: 9rem;
+}
+
+/* Below 1400px the controls close up: the word Speed goes, and the sliders, numbers and buttons take less room. Every
+   control still fits one row at 1024px in DejaVu Sans, the wide system font of many Linux desktops. */
+@media (max-width: 1399px) {
+  .app[data-controls='bar'] .transport-main {
+    column-gap: 12px;
+  }
+
+  .app[data-controls='bar'] .transport-centre {
+    gap: 6px;
+  }
+
+  .app[data-controls='bar'] .transport-right {
+    gap: 8px;
+  }
+
+  .app[data-controls='bar'] .speed .group-label {
+    display: none;
+  }
+
+  .app[data-controls='bar'] .speed-slider {
+    width: 5rem;
+  }
+
+  .app[data-controls='bar'] .speed-readout {
+    min-width: 3.9rem;
+  }
+
+  .app[data-controls='bar'] .readout {
+    min-width: 6.5rem;
+  }
+
+  .app[data-controls='bar'] .button {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+  .app[data-controls='bar'] .button.step {
+    min-width: 34px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .app[data-controls='bar'] .bar-step {
+    min-width: 40px;
+  }
+
+  .app[data-controls='bar'] .button.play {
+    min-width: 96px;
+    padding: 0 16px;
+  }
+
+  .app[data-controls='bar'] .loop-bars input[type='number'] {
+    width: 2.9rem;
+    padding: 0 6px;
+  }
+}
+
+/* Windows of 900 to 1023px keep two rows: the practice controls wrap in their part. */
+@media (max-width: 1023px) {
+  .app[data-controls='bar'] .transport-main {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .app[data-controls='bar'] .transport-right {
+    flex-wrap: wrap;
+  }
+}
+
+/* Narrower than that, the practice controls take a row of their own under the other two parts. */
+@media (max-width: 899px) {
+  .app[data-controls='bar'] .transport-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 10px;
+  }
+
+  .app[data-controls='bar'] .transport-right {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .app[data-controls='bar'] .sound-status[data-state='failed'] {
+    margin-bottom: 0;
+  }
+}
+
+/* Sections the file names are ticks on the bar slider, with the name over the tick or the thumb. */
+.scrub-mark {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
+  width: 2px;
+  height: 12px;
+  margin: -6px 0 0 -1px;
+  border-radius: 1px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.scrub-tip {
+  position: absolute;
+  bottom: 100%;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.scrub-tip.start {
+  transform: translateX(calc(var(--thumb) / -2));
+}
+
+.scrub-tip.end {
+  transform: translateX(calc(-100% + var(--thumb) / 2));
+}
+
+/* The kit's sound is picked in the top right corner of the kit. */
+.kit-corner {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 1;
+  padding: 3px 3px 3px 12px;
+  border-radius: 10px;
+  background: rgba(29, 32, 38, 0.9);
 }

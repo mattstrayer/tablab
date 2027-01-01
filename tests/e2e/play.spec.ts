@@ -111,7 +111,7 @@ test('shows a plain message for a file it cannot read, then opens a MusicXML fil
 // the notation back its room.
 test('the message about an unreadable file can be dismissed', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 1 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 1 of 4');
   const stageHeight = async () => (await page.getByTestId('score').boundingBox())!.height;
   const whole = await stageHeight();
   await page.getByTestId('file-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('this is not a tab file') });
@@ -166,7 +166,7 @@ test.describe('the ScriptProcessor fallback', () => {
     await page.getByTestId('track-picker').selectOption('0');
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
+    await expect(page.getByTestId('bar')).toHaveText('Bar 2 of 2');
     await page.getByTestId('loop').click();
     await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => soundFontHeld).toBe(true);
@@ -182,9 +182,9 @@ test.describe('the ScriptProcessor fallback', () => {
     await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('loop-from')).toHaveValue('1');
     await expect(page.getByTestId('loop-to')).toHaveValue('2');
-    await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
+    await expect(page.getByTestId('bar')).toHaveText('Bar 2 of 2');
     await expect.poll(positionMs(page)).toBe(2400);
-    expect(await seenReadouts(page)).toEqual({ bars: ['Bar 2 / 2'], clocks: ['0:02 / 0:04'] });
+    expect(await seenReadouts(page)).toEqual({ bars: ['Bar 2 of 2'], clocks: ['0:02 / 0:04'] });
 
     // The loop over both bars plays on from the end of bar 2 into bar 1, where with no loop playback would stop.
     await page.getByTestId('play-button').click();
