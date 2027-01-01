@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { usePlayer } from './player/usePlayer';
 import { TAB_FILE_ACCEPT } from './player/tabFiles';
-import { usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
+import { useFoldWindow, usePhoneLayout, useShortWindow } from './practice/usePhoneLayout';
 import { useShortcuts } from './practice/useShortcuts';
 import About from './About.vue';
 import DrumKit from './kit/DrumKit.vue';
@@ -32,6 +32,9 @@ const phone = usePhoneLayout();
 // An upright phone has room for the notation or the drum tab, not both; the visitor picks with the Tab button.
 const phoneShowsTab = ref(false);
 const short = useShortWindow();
+// Where the window has no room for every control, the More sheet holds those past the transport's first row.
+const foldWindow = useFoldWindow();
+const folded = computed(() => phone.value || foldWindow.value);
 const player = usePlayer(host, viewport, computed(() => phone.value || short.value));
 const practice = player.practice;
 
@@ -76,6 +79,7 @@ function onTrackChange(event: Event): void {
   <div
     class="app"
     :data-layout="phone ? 'phone' : 'desktop'"
+    :data-controls="folded ? 'sheet' : 'bar'"
     :style="{ '--tab-kit-lines': tabKitLines }"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
@@ -107,7 +111,7 @@ function onTrackChange(event: Event): void {
           </option>
         </select>
       </label>
-      <KitSoundPicker v-if="!phone" :player="player" />
+      <KitSoundPicker v-if="!folded" :player="player" />
       <a class="button about-link" href="#about">About</a>
     </header>
 
@@ -145,7 +149,7 @@ function onTrackChange(event: Event): void {
       :plan="player.kitPlan.value"
     />
 
-    <TransportBar :player="player" :phone="phone" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
+    <TransportBar :player="player" :folded="folded" :tab-shown="phoneShowsTab" @toggle-tab="phoneShowsTab = !phoneShowsTab" />
 
     <About v-if="aboutOpen" />
   </div>

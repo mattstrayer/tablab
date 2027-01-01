@@ -6,8 +6,8 @@ import { SPEED_MAX_PERCENT, SPEED_MIN_PERCENT, SPEED_STEP_PERCENT } from './prac
 
 const props = defineProps<{
   player: PlayerState;
-  /** The upright phone arrangement, where the More sheet holds what the top bar has no room for. */
-  phone: boolean;
+  /** Whether the More sheet holds the controls past the first row, and the kit sound the top bar has no room for. */
+  folded: boolean;
   /** On an upright phone, whether the drum tab is shown in place of the notation. */
   tabShown: boolean;
 }>();
@@ -15,7 +15,7 @@ defineEmits<{ 'toggle-tab': [] }>();
 
 const practice = props.player.practice;
 const settings = practice.settings;
-// On a phone the controls past the thumb-sized row are kept in a panel the visitor opens.
+// Where the window has no room for every control, those past the first row are kept in a panel the visitor opens.
 const moreOpen = ref(false);
 
 const canPlay = computed(() => props.player.sound.value === 'ready');
@@ -177,7 +177,7 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
         @click="practice.toggleDrumsMuted()"
       >Mute drums</button>
 
-      <KitSoundPicker v-if="phone" :player="player" />
+      <KitSoundPicker v-if="folded" :player="player" />
 
       <label class="field slider-field">
         <span>Drums volume</span>
@@ -209,7 +209,7 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
         />
       </label>
 
-      <!-- On a phone the top bar has no room for About, so the sheet holds the link there. -->
+      <!-- Where the top bar has no room for About, as on a phone, the sheet holds the link. -->
       <a class="button about-link-more" href="#about">About</a>
     </div>
   </footer>

@@ -264,3 +264,84 @@ test('landscape: the desktop arrangement, with the notation, kit and transport a
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'phone');
 });
+
+/** How many rows the boxes take, each row the boxes that overlap it top to bottom. */
+function rowCount(boxes: Box[]): number {
+  let rows = 0;
+  let rowBottom = -Infinity;
+  for (const box of [...boxes].sort((a, b) => a.y - b.y)) {
+    if (box.y >= rowBottom) rows += 1;
+    rowBottom = Math.max(rowBottom, box.y + box.height);
+  }
+  return rows;
+}
+
+/** The boxes of the visible elements with a test id inside the element. */
+const visibleBoxesIn = (locator: Locator) =>
+  locator.evaluate((element) =>
+    [...element.querySelectorAll('[data-testid]')]
+      .map((child) => child.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map(({ x, y, width, height }) => ({ x, y, width, height })),
+  );
+
+// Small sideways phone task: at 568 by 320 the top bar and the transport overflowed (Open tab file broke onto two
+// lines, the file name had no room and the transport took four rows), and at 667 by 375 the transport took three.
+// The desktop arrangement stays, with one row of the top bar and at most two of the transport, and More opens the rest.
+for (const size of [
+  { width: 568, height: 320 },
+  { width: 667, height: 375 },
+]) {
+  test(`landscape on a small phone, ${size.width}x${size.height}: the top bar takes one row, the transport two, and More opens the rest`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openPhone(page);
+    await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+    await expect(page.getByTestId('track-picker')).toHaveValue('1');
+    await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+    await expect(page.locator('.app')).toHaveAttribute('data-layout', 'desktop');
+    expect(await pageScrolls(page)).toBe(false);
+
+    const topbar = await boxOf(page.locator('.topbar'));
+    const open = page.getByRole('button', { name: 'Open tab file', exact: true });
+    const inTopbar = [page.getByRole('heading', { name: 'Kitlight' }), open, page.getByTestId('file-name'), page.getByTestId('track-picker')];
+    const topBoxes = await Promise.all(inTopbar.map(boxOf));
+    for (const box of topBoxes) {
+      expect(box.x + box.width, 'inside the window').toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height, 'inside the top bar').toBeLessThanOrEqual(topbar.y + topbar.height);
+    }
+    expect(rowCount(topBoxes), 'top bar rows').toBe(1);
+    const openLines = await open.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+    expect(openLines, 'lines of Open tab file').toBe(1);
+    const fileName = page.getByTestId('file-name');
+    const fileNameWidths = await fileName.evaluate((element) => ({ shown: element.clientWidth, whole: element.scrollWidth }));
+    expect(fileNameWidths.shown, 'file name shown').toBeGreaterThanOrEqual(fileNameWidths.whole / 2);
+
+    const transport = page.getByTestId('transport');
+    const transportBox = await boxOf(transport);
+    expect(transportBox.y + transportBox.height).toBeCloseTo(size.height, 0);
+    expect(rowCount(await visibleBoxesIn(transport)), 'transport rows').toBeLessThanOrEqual(2);
+    for (const testId of ['play-button', 'slower', 'faster', 'metronome', 'loop', 'more']) {
+      const box = await boxOf(page.getByTestId(testId));
+      expect(box.x + box.width, testId).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height, testId).toBeLessThanOrEqual(size.height);
+    }
+
+    // The sheet opens over the notation and kit, between the top bar and the transport, with every control inside the window.
+    await page.getByTestId('more').tap();
+    const sheetControls = ['loop-from', 'loop-to', 'count-in', 'mute-drums', 'kit-sound', 'drums-volume', 'band-volume']
+      .map((testId) => page.getByTestId(testId))
+      .concat(page.getByTestId('more-controls').getByRole('link', { name: 'About' }));
+    for (const control of sheetControls) {
+      const box = await boxOf(control);
+      expect(box.x, 'inside the window').toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, 'inside the window').toBeLessThanOrEqual(size.width);
+      expect(box.y, 'below the top bar').toBeGreaterThanOrEqual(topbar.y + topbar.height);
+      expect(box.y + box.height, 'above the transport').toBeLessThanOrEqual(transportBox.y);
+    }
+    expect(await pageScrolls(page)).toBe(false);
+  });
+}

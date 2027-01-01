@@ -2,8 +2,9 @@
 import { KIT_SOUNDS, isKitSoundId } from './player/kitSounds';
 import type { PlayerState } from './player/usePlayer';
 
-// Shown in the top bar beside the track picker, and on an upright phone in the More sheet: the transport's two
-// rows are full in a window as short as a phone held sideways.
+// Shown in the top bar beside the track picker, or in the More sheet where the top bar has no room for it: on an
+// upright phone and in a short, narrow window. The transport's two rows are full in a window as short as a phone
+// held sideways, so it is not one of them.
 const props = defineProps<{ player: PlayerState }>();
 const practice = props.player.practice;
 

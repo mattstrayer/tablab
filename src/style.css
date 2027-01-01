@@ -139,16 +139,16 @@ input[type='range'] {
   min-width: 84px;
 }
 
-/* The About link is in the top bar, except on a phone, where the top bar is full and the More sheet holds it. */
+/* The About link is in the top bar, except where the top bar is full, as on a phone, and the More sheet holds it. */
 .app a.about-link-more {
   display: none;
 }
 
-.app[data-layout='phone'] a.about-link {
+.app[data-controls='sheet'] a.about-link {
   display: none;
 }
 
-.app[data-layout='phone'] a.about-link-more {
+.app[data-controls='sheet'] a.about-link-more {
   display: inline-flex;
 }
 
@@ -329,6 +329,51 @@ input:disabled {
   }
 }
 
+/* Where the window has no room for every control, More opens the rest as a sheet over the notation, so the page
+   does not change size. */
+.app[data-controls='sheet'] .more-button {
+  display: inline-block;
+}
+
+.app[data-controls='sheet'] .transport-more {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  /* The sheet reaches up over the notation, where alphaTab draws its playback cursor at z-index 1000. */
+  z-index: 1010;
+  border-top: 1px solid var(--control-border);
+  background: var(--panel);
+}
+
+/* A short window, such as a small phone held sideways, lays the sheet out as the desktop transport. */
+.app[data-controls='sheet'] .transport-more.open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 12px;
+}
+
+/* The loop bars and buttons fill the first row; the two volumes start the next together, and the kit sound and
+   About, which the top bar gave up, follow them. Without the sheet, the block is display: contents and its
+   items, the break included, would join the bar's. */
+.app[data-layout='desktop'][data-controls='sheet'] .transport-more::before {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.app[data-layout='desktop'][data-controls='sheet'] .transport-more .slider-field {
+  order: 2;
+}
+
+.app[data-layout='desktop'][data-controls='sheet'] .transport-more .kit-sound-picker,
+.app[data-layout='desktop'][data-controls='sheet'] .transport-more .about-link-more {
+  order: 3;
+}
+
 /* A phone held upright: one scrolling line of notation, the kit under it, thumb-sized controls. */
 .app[data-layout='phone'] {
   --kit-height: 100vh;
@@ -453,7 +498,6 @@ input:disabled {
 }
 
 .app[data-layout='phone'] .more-button {
-  display: inline-block;
   order: 9;
 }
 
@@ -465,24 +509,11 @@ input:disabled {
   text-align: center;
 }
 
-/* The rest of the controls open as a sheet over the notation, so the page does not change size. */
-.app[data-layout='phone'] .transport-more {
-  display: none;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  /* The sheet reaches up over the notation, where alphaTab draws its playback cursor at z-index 1000. */
-  z-index: 1010;
+.app[data-layout='phone'] .transport-more.open {
+  display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   padding: 12px;
-  border-top: 1px solid var(--control-border);
-  background: var(--panel);
-}
-
-.app[data-layout='phone'] .transport-more.open {
-  display: grid;
 }
 
 .app[data-layout='phone'] .slider-field,
