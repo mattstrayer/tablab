@@ -26,12 +26,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
         env:
-          # The site lives at mattstrayer.github.io/kitlight/, a sub-path of the Pages host.
-          KITLIGHT_BASE: /kitlight/
+          # The site lives at mattstrayer.github.io/tablab/, a sub-path of the Pages host.
+          KITLIGHT_BASE: /tablab/
+      # Fails early unless the repository's Pages source is set to GitHub Actions; the
+      # workflow's own token cannot turn Pages on, so it is set once in the repository.
       - uses: actions/configure-pages@v6
-        with:
-          # Turns Pages on for the repository the first time, so no setting is clicked by hand.
-          enablement: true
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
