@@ -4,7 +4,7 @@ A web app that opens a Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) or Mus
 
 Built with Vite, Vue 3, TypeScript and [alphaTab](https://www.alphatab.net/) (MPL-2.0), which draws the notation and plays it with its synthesizer, the bundled GeneralUser GS sound font and a choice of recorded drum kits (Rock, Jazz, Metal, Studio and Brushes).
 
-The site is published at https://mattstrayer.github.io/kitlight/. The workflow in `.github/workflows/pages.yml` builds it and deploys it to GitHub Pages on every merge to `main`, with the sub-path set by `KITLIGHT_BASE`.
+The site is published at https://mattstrayer.github.io/tablab/. The workflow in `.github/workflows/pages.yml` builds it and deploys it to GitHub Pages on every merge to `main`, with the sub-path set by `KITLIGHT_BASE`.
 
 Tablab's own code is all rights reserved, copyright 2026 Tablab, and is not published under an open-source licence. The third-party parts keep their own licences, credited on the site's About page with their licence texts in `public/licences`: alphaTab (MPL-2.0), GeneralUser GS (its own licence v2.0), the Bravura font (SIL Open Font License 1.1) and the drum recordings of the kit sounds (CC0 1.0 Universal and CC BY 4.0; see [Kit sounds](#kit-sounds)). Tablab is not affiliated with TabToolkit or Agile Partners.
 
