@@ -50,10 +50,22 @@ export interface Point {
   y: number;
 }
 
+/** What holds a rack tom up: a post on the shell of a kick, or a stand of its own on the floor. */
+export interface TomMount {
+  id: PieceId;
+  /** Where the holder meets the tom: under it, or at its side when the post stands beside it. */
+  tom: Point;
+  /** The top of the post, from which an arm runs to the tom. */
+  top: Point;
+  foot: Point;
+  onFloor: boolean;
+}
+
 export interface KitLayout {
   viewBox: { x: number; y: number; width: number; height: number };
   kicks: KickPlace[];
   rackToms: DrumPlace[];
+  tomMounts: TomMount[];
   floorToms: DrumPlace[];
   snare: DrumPlace;
   hihat: HiHatPlace;
@@ -70,29 +82,34 @@ export const KIT_ASPECT = 900 / 456;
 /** The y of the floor the stands and legs rest on. */
 export const FLOOR = 492;
 
+/** How far up the drawing the far end of a kick's shell shows, seen from a little above. */
+export const KICK_RISE = 30;
+
 const RACK_TOM_IDS: readonly PieceId[] = ['tomHigh', 'tomHighMid', 'tomLowMid', 'tomLow'];
 const FLOOR_TOM_IDS: readonly PieceId[] = ['floorHigh', 'floorLow'];
 
 // Rack toms by how many are drawn, highest first: where each head sits and how wide it is. They
 // grow from high to low, as the drums do.
 const RACK_TOMS: Readonly<Record<number, ReadonlyArray<readonly [x: number, y: number, rx: number]>>> = {
-  1: [[-46, 186, 64]],
   2: [
-    [-80, 184, 60],
-    [80, 184, 66],
+    [-82, 166, 60],
+    [82, 166, 66],
   ],
   3: [
-    [-152, 200, 56],
-    [0, 176, 61],
-    [152, 200, 66],
+    [-152, 182, 56],
+    [0, 158, 61],
+    [152, 182, 66],
   ],
   4: [
-    [-236, 212, 52],
-    [-80, 178, 57],
-    [80, 178, 62],
-    [236, 212, 67],
+    [-236, 194, 52],
+    [-80, 160, 57],
+    [80, 160, 62],
+    [236, 194, 67],
   ],
 };
+
+/** How far from the middle of a kick a tom can be and still hang from it. */
+const KICK_REACH = 140;
 
 const MARGIN = 12;
 
@@ -108,22 +125,65 @@ function leaningExtent(rx: number, ry: number, tilt: number): { halfWidth: numbe
   };
 }
 
+/** The y of the top of a kick's shell, halfway along it, `dx` to the side of its middle. */
+const shellTop = (kick: KickPlace, dx: number): number =>
+  kick.cy - KICK_RISE / 2 - Math.sqrt(Math.max(0, (kick.r * 0.97) ** 2 - dx ** 2)) + 2;
+
+/**
+ * What holds each rack tom. Two toms with room between them over one kick hang from one post that
+ * stands in that room, as a double tom holder does; a tom over a kick hangs from a post behind it;
+ * a tom out past the kicks has a stand of its own.
+ */
+function mountsOf(rackToms: readonly DrumPlace[], kicks: readonly KickPlace[]): TomMount[] {
+  const mounts: TomMount[] = [];
+  const hung = new Map<KickPlace, DrumPlace[]>();
+  for (const tom of rackToms) {
+    const kick = kicks.reduce((near, next) => (Math.abs(next.cx - tom.cx) < Math.abs(near.cx - tom.cx) ? next : near));
+    if (Math.abs(kick.cx - tom.cx) > KICK_REACH) {
+      const under = { x: tom.cx, y: tom.cy + tom.depth };
+      mounts.push({ id: tom.id, tom: under, top: under, foot: { x: tom.cx, y: FLOOR - 12 }, onFloor: true });
+    } else {
+      hung.set(kick, [...(hung.get(kick) ?? []), tom]);
+    }
+  }
+  for (const [kick, toms] of hung) {
+    const [left, right] = toms;
+    const gap = toms.length === 2 ? right.cx - right.rx - (left.cx + left.rx) : 0;
+    if (gap > 12) {
+      const x = (left.cx + left.rx + right.cx - right.rx) / 2;
+      const arms = [
+        { id: left.id, tom: { x: left.cx + left.rx - 3, y: left.cy + left.depth / 2 } },
+        { id: right.id, tom: { x: right.cx - right.rx + 3, y: right.cy + right.depth / 2 } },
+      ];
+      const foot = { x, y: shellTop(kick, x - kick.cx) };
+      for (const arm of arms) mounts.push({ ...arm, top: { x, y: arm.tom.y }, foot, onFloor: false });
+      continue;
+    }
+    for (const tom of toms) {
+      const under = { x: tom.cx, y: tom.cy + tom.depth };
+      mounts.push({ id: tom.id, tom: under, top: under, foot: { x: tom.cx, y: shellTop(kick, tom.cx - kick.cx) }, onFloor: false });
+    }
+  }
+  return mounts;
+}
+
 /** Lays out the pieces of a kit, each family spread by how many of it are drawn. */
 export function layoutKit(pieces: readonly PieceId[]): KitLayout {
   const drawn = new Set(pieces);
   const twoKicks = drawn.has('kick') && drawn.has('kick2');
+  // A kick is the largest drum of the kit: wider than a floor tom, which is wider than the snare.
   const kicks: KickPlace[] = twoKicks
     ? [
-        { id: 'kick', cx: -126, cy: 350, r: 96 },
-        { id: 'kick2', cx: 126, cy: 350, r: 96 },
+        { id: 'kick', cx: -134, cy: 344, r: 110 },
+        { id: 'kick2', cx: 134, cy: 344, r: 110 },
       ]
-    : [{ id: drawn.has('kick2') ? 'kick2' : 'kick', cx: 0, cy: 354, r: 100 }];
+    : [{ id: drawn.has('kick2') ? 'kick2' : 'kick', cx: 0, cy: 346, r: 116 }];
 
   const rackIds = RACK_TOM_IDS.filter((id) => drawn.has(id));
   const rackToms: DrumPlace[] = (RACK_TOMS[rackIds.length] ?? []).map(([x, y, rx], index) => ({
     id: rackIds[index],
     // Two toms over two kicks sit one on each.
-    cx: twoKicks && rackIds.length === 2 ? Math.sign(x) * 120 : x,
+    cx: twoKicks && rackIds.length === 2 ? Math.sign(x) * kicks[1].cx : x,
     cy: y,
     rx,
     ry: Math.round(rx * 0.56),
@@ -133,13 +193,13 @@ export function layoutKit(pieces: readonly PieceId[]): KitLayout {
   const rackRight = Math.max(100, ...rackToms.map((tom) => tom.cx + tom.rx));
 
   // With one kick the snare is beside it; with two it is between them, in front.
-  const snare: DrumPlace = { id: 'snare', cx: twoKicks ? 0 : -198, cy: twoKicks ? 404 : 376, rx: twoKicks ? 80 : 88, ry: twoKicks ? 33 : 36, depth: twoKicks ? 36 : 40 };
+  const snare: DrumPlace = { id: 'snare', cx: twoKicks ? 0 : -206, cy: twoKicks ? 404 : 376, rx: twoKicks ? 80 : 88, ry: twoKicks ? 33 : 36, depth: twoKicks ? 36 : 40 };
 
-  const hihat: HiHatPlace = { cx: Math.min(twoKicks ? -304 : -332, rackLeft - 92), cy: 270, rx: 76, ry: 19 };
+  const hihat: HiHatPlace = { cx: Math.min(-340, rackLeft - 92), cy: 270, rx: 76, ry: 19 };
 
   const floorIds = FLOOR_TOM_IDS.filter((id) => drawn.has(id));
   // Four rack toms over one kick reach out to where a floor tom stands, which then moves out from under them.
-  const floorX = twoKicks ? 336 : Math.max(216, rackRight - 20);
+  const floorX = twoKicks ? 352 : Math.max(226, rackRight - 20);
   // A shell ends above the floor its legs stand on.
   const floorToms: DrumPlace[] =
     floorIds.length === 2
@@ -151,8 +211,9 @@ export function layoutKit(pieces: readonly PieceId[]): KitLayout {
 
   const cymbals: CymbalPlace[] = [];
   const crashes = (['crash1', 'crash2'] as const).filter((id) => drawn.has(id));
-  const leftCrashX = Math.min(-214, rackLeft + 34);
-  const rightCrashX = Math.max(214, rackRight - 34);
+  // Their stands come down clear of the kicks.
+  const leftCrashX = Math.min(twoKicks ? -244 : -214, rackLeft + 34);
+  const rightCrashX = Math.max(twoKicks ? 244 : 214, rackRight - 34);
   if (crashes.length > 0) {
     cymbals.push({ id: crashes[0], look: 'crash', cx: leftCrashX, cy: 100, rx: 104, ry: 27, tilt: -9, foot: { x: leftCrashX - 34, y: FLOOR - 14 } });
   }
@@ -166,7 +227,9 @@ export function layoutKit(pieces: readonly PieceId[]): KitLayout {
     cymbals.push({ id: 'china', look: 'china', cx: rightX, cy: rightX === rightCrashX ? 100 : 112, rx: 84, ry: 24, tilt: 12, foot: { x: rightX + 30, y: FLOOR - 18 } });
   }
   if (drawn.has('splash')) {
-    cymbals.push({ id: 'splash', look: 'splash', cx: 0, cy: 82, rx: 50, ry: 13, tilt: -2, foot: { x: twoKicks ? -30 : 0, y: 262 } });
+    // Over one kick the splash is on a post from its shell; between two kicks it has a stand on the floor.
+    const foot = twoKicks ? { x: 0, y: FLOOR - 14 } : { x: 0, y: shellTop(kicks[0], 0) };
+    cymbals.push({ id: 'splash', look: 'splash', cx: 0, cy: 82, rx: 50, ry: 13, tilt: -2, foot });
   }
   // The ride hangs over the floor toms; a second ride goes up on the left, past the hi-hat.
   const rideX = Math.max(floorX + 118, rackRight + 112);
@@ -184,8 +247,8 @@ export function layoutKit(pieces: readonly PieceId[]): KitLayout {
 
   const cowbell = drawn.has('cowbell')
     ? twoKicks
-      ? { x: 0, y: 268, clamp: { x: 34, y: 306 } }
-      : { x: 0, y: 256, clamp: { x: 0, y: 262 } }
+      ? { x: 0, y: 268, clamp: { x: 31, y: 306 } }
+      : { x: 0, y: kicks[0].cy - kicks[0].r + 2, clamp: { x: 0, y: kicks[0].cy - kicks[0].r + 8 } }
     : null;
   const tambourine = drawn.has('tambourine') ? { x: hihat.cx, y: hihat.cy - 66 } : null;
 
@@ -210,5 +273,5 @@ export function layoutKit(pieces: readonly PieceId[]): KitLayout {
     height: Math.round(height),
   };
 
-  return { viewBox, kicks, rackToms, floorToms, snare, hihat, cymbals, cowbell, tambourine };
+  return { viewBox, kicks, rackToms, tomMounts: mountsOf(rackToms, kicks), floorToms, snare, hihat, cymbals, cowbell, tambourine };
 }

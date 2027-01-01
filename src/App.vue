@@ -58,6 +58,9 @@ function onDragLeave(event: DragEvent): void {
   if (!entered || !(event.currentTarget as Node).contains(entered)) dragging.value = false;
 }
 
+// The lines of the drum tab that stand for pieces of the kit; style.css gives the tab room for them.
+const tabKitLines = computed(() => player.drumTab.value?.lines.filter((line) => !line.id.startsWith('other:')).length ?? 0);
+
 function onDrop(event: DragEvent): void {
   dragging.value = false;
   const file = event.dataTransfer?.files?.[0];
@@ -73,6 +76,7 @@ function onTrackChange(event: Event): void {
   <div
     class="app"
     :data-layout="phone ? 'phone' : 'desktop'"
+    :style="{ '--tab-kit-lines': tabKitLines }"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"

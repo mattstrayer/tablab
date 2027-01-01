@@ -47,7 +47,7 @@ const lugs = computed(() => {
   }));
 });
 
-// Three legs hold a floor tom: one at each side and one behind, which shows only at its foot.
+// A floor tom stands on three legs; the two at its sides are drawn, and the shell hides the one behind.
 const legs = computed(() => {
   const { cx, cy, rx, depth } = props.place;
   return [-1, 1].map((side) => ({

@@ -43,8 +43,11 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* The kit's height as a share of the window; shorter windows give it less. */
-  --kit-height: 40vh;
+  /* The kit's height as a share of the window; shorter windows give it less. A drum tab with more
+     lines than fit beside a kit that tall takes some of it, so every line of the kit's pieces shows
+     in rows of the tab's least height, 12px. 269px is what the bars, paddings and the tab's header
+     take, 56 + 93 + 52 + 24 + 36, and 8 more for the last line's letters, which are taller than its row. */
+  --kit-height: clamp(24vh, calc(100vh - 269px - var(--tab-kit-lines, 0) * 12px), 40vh);
 }
 
 .topbar,

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import KitCymbal from './KitCymbal.vue';
 import KitDrum from './KitDrum.vue';
 import KitHiHat from './KitHiHat.vue';
 import KitKick from './KitKick.vue';
 import type { OtherLight, PieceLight } from './kitLights';
-import { FLOOR, layoutKit, type CymbalPlace, type DrumPlace } from './kitLayout';
+import { FLOOR, layoutKit, type CymbalPlace } from './kitLayout';
 import type { KitPlan } from './kitPlan';
 import type { PieceId } from './mapping';
 
@@ -35,13 +35,13 @@ function standOf(cymbal: CymbalPlace): { foot: { x: number; y: number }; elbow: 
   return { foot: cymbal.foot, elbow: { x: cymbal.foot.x, y: onFloor ? cymbal.cy + 64 : cymbal.cy + 40 }, onFloor };
 }
 
-/** What holds a rack tom up: an arm from the kick it is over, or a stand of its own when it is out past the kicks. */
-function mountOf(tom: DrumPlace): { x1: number; y1: number; x2: number; y2: number; onFloor: boolean } {
-  const kick = layout.value.kicks.reduce((near, next) => (Math.abs(next.cx - tom.cx) < Math.abs(near.cx - tom.cx) ? next : near));
-  const from = { x1: tom.cx, y1: tom.cy + tom.depth };
-  if (Math.abs(kick.cx - tom.cx) > kick.r + 40) return { ...from, x2: tom.cx, y2: FLOOR - 12, onFloor: true };
-  return { ...from, x2: kick.cx + (tom.cx - kick.cx) * 0.22, y2: kick.cy - kick.r - 18, onFloor: false };
-}
+const tomStands = computed(() => layout.value.tomMounts.filter((mount) => mount.onFloor));
+const tomHolders = computed(() => layout.value.tomMounts.filter((mount) => !mount.onFloor));
+
+/** What a screen reader is told in place of the drawing: each piece by the name it has on this kit. */
+const description = computed(
+  () => `Drum kit: ${props.plan.pieces.map(nameOf).join(', ')}. Each piece lights as the playing drum track hits it.`,
+);
 
 const cowbell = computed(() => {
   const at = layout.value.cowbell;
@@ -53,6 +53,22 @@ const cowbell = computed(() => {
     streak: `M${x - 6} ${y - 22} L${x - 1} ${y - 22} L${x - 3} ${y + 14} L${x - 12} ${y + 14} z`,
   };
 });
+
+const otherList = ref<HTMLElement | null>(null);
+
+// The strip shows two rows of names and scrolls for more; a name that lights out of sight is brought into view.
+watch(
+  () => props.others.map((other) => other.lit),
+  (lit, before) => {
+    const list = otherList.value;
+    const index = lit.findIndex((now, at) => now && !before[at]);
+    const item = list?.children[index] as HTMLElement | undefined;
+    if (!list || !item) return;
+    if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+    else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight;
+  },
+  { flush: 'post' },
+);
 
 // The jingles show along the near side of the tambourine's frame.
 const jingles = computed(() => {
@@ -72,7 +88,7 @@ const jingles = computed(() => {
       :viewBox="viewBox"
       :style="{ '--kit-aspect': aspect }"
       role="img"
-      aria-label="Drum kit. Each piece lights as the playing drum track hits it."
+      :aria-label="description"
     >
       <defs>
         <linearGradient id="kit-wrap" x1="0" x2="1" y1="0" y2="0">
@@ -130,7 +146,7 @@ const jingles = computed(() => {
         </radialGradient>
       </defs>
 
-      <!-- What stands behind the drums: the cymbal stands and what holds the rack toms. -->
+      <!-- What stands behind the drums: the cymbal stands and the stands of the rack toms out past the kicks. -->
       <g class="stand">
         <template v-for="cymbal in layout.cymbals" :key="cymbal.id">
           <template v-if="standOf(cymbal).onFloor">
@@ -144,17 +160,29 @@ const jingles = computed(() => {
           <line class="tube-shine thin" :x1="standOf(cymbal).elbow.x" :y1="standOf(cymbal).elbow.y" :x2="cymbal.cx" :y2="cymbal.cy + 3" />
           <rect class="lug" :x="standOf(cymbal).elbow.x - 6" :y="standOf(cymbal).elbow.y - 7" width="12" height="14" rx="3" />
         </template>
-        <template v-for="tom in layout.rackToms" :key="tom.id">
-          <template v-if="mountOf(tom).onFloor">
-            <line v-for="side in [-1, 1]" :key="side" class="tube thin" :x1="tom.cx" :y1="FLOOR - 56" :x2="tom.cx + side * 40" :y2="FLOOR - 2" />
-            <circle v-for="side in [-1, 1]" :key="`foot ${side}`" class="rubber" :cx="tom.cx + side * 40" :cy="FLOOR - 2" r="4.5" />
-          </template>
-          <line class="tube" :x1="mountOf(tom).x1" :y1="mountOf(tom).y1" :x2="mountOf(tom).x2" :y2="mountOf(tom).y2" />
-          <line class="tube-shine" :x1="mountOf(tom).x1" :y1="mountOf(tom).y1" :x2="mountOf(tom).x2" :y2="mountOf(tom).y2" />
+        <template v-for="stand in tomStands" :key="stand.id">
+          <line v-for="side in [-1, 1]" :key="side" class="tube thin" :x1="stand.foot.x" :y1="FLOOR - 56" :x2="stand.foot.x + side * 40" :y2="FLOOR - 2" />
+          <circle v-for="side in [-1, 1]" :key="`foot ${side}`" class="rubber" :cx="stand.foot.x + side * 40" :cy="FLOOR - 2" r="4.5" />
+          <line class="tube" :x1="stand.top.x" :y1="stand.top.y" :x2="stand.foot.x" :y2="stand.foot.y" />
+          <line class="tube-shine" :x1="stand.top.x" :y1="stand.top.y" :x2="stand.foot.x" :y2="stand.foot.y" />
         </template>
       </g>
 
       <KitKick v-for="kick in layout.kicks" :key="kick.id" :place="kick" :name="nameOf(kick.id)" :light="pieces[kick.id]" />
+
+      <!-- The tom holders stand on the kicks' shells, so they are drawn over the kicks and under the toms. -->
+      <g class="stand">
+        <template v-for="holder in tomHolders" :key="holder.id">
+          <line class="tube" :x1="holder.top.x" :y1="holder.top.y - 8" :x2="holder.foot.x" :y2="holder.foot.y" />
+          <line class="tube-shine" :x1="holder.top.x" :y1="holder.top.y - 8" :x2="holder.foot.x" :y2="holder.foot.y" />
+          <rect class="lug" :x="holder.foot.x - 11" :y="holder.foot.y - 9" width="22" height="12" rx="3" />
+          <template v-if="holder.tom.x !== holder.top.x">
+            <line class="tube thin" :x1="holder.top.x" :y1="holder.top.y" :x2="holder.tom.x" :y2="holder.tom.y" />
+            <line class="tube-shine thin" :x1="holder.top.x" :y1="holder.top.y" :x2="holder.tom.x" :y2="holder.tom.y" />
+            <rect class="lug" :x="holder.top.x - 6" :y="holder.top.y - 7" width="12" height="14" rx="3" />
+          </template>
+        </template>
+      </g>
       <KitDrum v-for="tom in layout.rackToms" :key="tom.id" :place="tom" kind="rack" :name="nameOf(tom.id)" :light="pieces[tom.id]" />
 
       <g v-if="cowbell" class="piece" data-piece="cowbell" :data-lit="pieces.cowbell.lit" :data-state="pieces.cowbell.state">
@@ -193,7 +221,7 @@ const jingles = computed(() => {
 
     <div class="kit-other" data-testid="kit-other">
       <span class="kit-other-title">Other</span>
-      <ul class="kit-other-list">
+      <ul ref="otherList" class="kit-other-list">
         <li
           v-for="other in others"
           :key="other.name"
@@ -468,15 +496,16 @@ const jingles = computed(() => {
   stroke-width: 1.4;
 }
 
+/* A wooden frame: the page behind the kit is near black, and a black frame would leave only the jingles to see. */
 .kit .tambourine-frame {
   fill: none;
-  stroke: #15181d;
+  stroke: #8a5a2b;
   stroke-width: 9;
 }
 
 .kit .tambourine-edge {
   fill: none;
-  stroke: #4a5260;
+  stroke: #d9a566;
   stroke-width: 2;
 }
 
@@ -570,19 +599,30 @@ const jingles = computed(() => {
 }
 
 .kit-other-list {
+  --other-row: calc(1.25rem + 8px);
+  --other-gap: 8px;
+  /* The script reads each name's place from the top of the list. */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--other-gap);
+  /* Two rows: a track can name dozens of sounds, and every further row would take height from the notation. */
+  max-height: calc(2 * var(--other-row) + var(--other-gap));
   margin: 0;
   padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
   list-style: none;
 }
 
 .kit-other-item {
+  box-sizing: border-box;
+  height: var(--other-row);
   padding: 3px 12px;
   border: 1px solid var(--control-border);
   border-radius: 999px;
   color: var(--muted);
+  line-height: 1.25rem;
   transition: background-color 300ms ease-out, color 300ms ease-out;
 }
 
@@ -598,5 +638,17 @@ const jingles = computed(() => {
   .kit-other-item[data-lit='true'] {
     transition: none;
   }
+}
+
+/* On a phone held upright every row of names takes height from the notation, so the names are set smaller. */
+.app[data-layout='phone'] .kit-other-list {
+  --other-row: calc(1rem + 4px);
+  --other-gap: 5px;
+}
+
+.app[data-layout='phone'] .kit-other-item {
+  padding: 1px 9px;
+  font-size: 0.8rem;
+  line-height: 1rem;
 }
 </style>

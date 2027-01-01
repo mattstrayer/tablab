@@ -100,8 +100,8 @@ const legs = computed(() => {
     </g>
     <polygon class="glow" :class="{ active: on('pedal') }" :points="pedal.board" />
 
-    <text class="state-label" :class="{ active: on('open') }" :x="place.cx" :y="place.cy - (crowded ? 98 : 44)" text-anchor="middle">open</text>
-    <text class="state-label" :class="{ active: on('half') }" :x="place.cx" :y="place.cy - (crowded ? 98 : 44)" text-anchor="middle">half open</text>
+    <text class="state-label" :class="{ active: on('open') }" :x="place.cx" :y="place.cy - (crowded ? 98 : 66)" text-anchor="middle">open</text>
+    <text class="state-label" :class="{ active: on('half') }" :x="place.cx" :y="place.cy - (crowded ? 98 : 66)" text-anchor="middle">half open</text>
     <text class="state-label" :class="{ active: on('pedal') }" :x="place.cx" :y="pedal.toe - 10" text-anchor="middle">pedal</text>
   </g>
 </template>

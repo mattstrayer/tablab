@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { PieceLight } from './kitLights';
-import { FLOOR, type KickPlace } from './kitLayout';
+import { FLOOR, KICK_RISE as RISE, type KickPlace } from './kitLayout';
 import { polygon } from './kitShapes';
 
 // A kick drum from the drummer's side: the batter head, the pedal in front of it, and the shell running away behind.
@@ -12,8 +12,6 @@ const props = defineProps<{
 }>();
 
 const HOOP = 10;
-/** How far up the drawing the far end of the shell shows, seen from a little above. */
-const RISE = 30;
 
 const lit = computed(() => props.light.lit && props.light.state === 'hit');
 
