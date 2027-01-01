@@ -1,0 +1,19 @@
+diff --git a/dist/alphaTab.core.mjs b/dist/alphaTab.core.mjs
+index 446cf3c44d1074c5892a72c6a6923addfb4b4045..6e9e1435da9c2ea956cc09969dbcd06709c246d8 100644
+--- a/dist/alphaTab.core.mjs
++++ b/dist/alphaTab.core.mjs	
+@@ -12013,6 +12013,14 @@ class SynthWorkerHandler {
+ 			case "alphasynth.removeBank": {
+ 				this._cancelOneShot();
+ 				this._synth.removeSoundBank(msg.bankId);
++				// Patched by Kitlight: the request at the head of the queue may be part way through decoding a sample
++				// of the removed bank. Resumed against the banks left, every sample it still needs counts as another
++				// stream's, so it spends nothing and never finishes, and playback waits for it at position 0 for good.
++				// Each queued request starts its current stream over instead.
++				for (const req of this._decodeQueue) {
++					req.resumeJob = null;
++					req.resumeSample = null;
++				}
+ 				const idx = this._loadedBankIds.indexOf(msg.bankId);
+ 				if (idx >= 0) {
+ 					this._loadedBankIds.splice(idx, 1);
