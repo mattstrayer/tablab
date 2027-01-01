@@ -231,18 +231,15 @@ export function layoutKit(pieces: readonly PieceId[]): KitLayout {
     const foot = twoKicks ? { x: 0, y: FLOOR - 14 } : { x: 0, y: shellTop(kicks[0], 0) };
     cymbals.push({ id: 'splash', look: 'splash', cx: 0, cy: 82, rx: 50, ry: 13, tilt: -2, foot });
   }
-  // The ride hangs over the floor toms; a second ride goes up on the left, past the hi-hat.
-  const rideX = Math.max(floorX + 118, rackRight + 112);
+  // The ride hangs over the floor toms; General MIDI's second ride goes up on the left, past the hi-hat.
   if (drawn.has('ride')) {
+    const rideX = Math.max(floorX + 118, rackRight + 112);
     cymbals.push({ id: 'ride', look: 'ride', cx: rideX, cy: 214, rx: 112, ry: 33, tilt: 7, foot: { x: rideX + 42, y: FLOOR - 8 } });
   }
   if (drawn.has('ride2')) {
+    // The recorded kit sounds play it from there; a track's one ride is the first ride, whichever key it plays.
     // Up and out on the left it clears the hi-hat and the name of the hi-hat's stroke above it.
-    cymbals.push(
-      drawn.has('ride')
-        ? { id: 'ride2', look: 'ride', cx: hihat.cx - 118, cy: 134, rx: 102, ry: 30, tilt: -9, foot: { x: hihat.cx - 148, y: FLOOR - 8 } }
-        : { id: 'ride2', look: 'ride', cx: rideX, cy: 214, rx: 112, ry: 33, tilt: 7, foot: { x: rideX + 42, y: FLOOR - 8 } },
-    );
+    cymbals.push({ id: 'ride2', look: 'ride', cx: hihat.cx - 118, cy: 134, rx: 102, ry: 30, tilt: -9, foot: { x: hihat.cx - 148, y: FLOOR - 8 } });
   }
 
   const cowbell = drawn.has('cowbell')

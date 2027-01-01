@@ -8,7 +8,7 @@ import {
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
-import { drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
+import { drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, playOneRideOnFirstRideKeys, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import { planKit, type KitPlan } from '../kit/kitPlan';
 import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
@@ -495,6 +495,7 @@ export class KitlightEngine {
   }
 
   private _onScoreLoaded(score: model.Score): void {
+    playOneRideOnFirstRideKeys(score);
     if (this._pending) {
       this._current = this._pending;
       this._pending = null;

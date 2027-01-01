@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { midi, Settings } from '@coderline/alphatab';
-import { drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, tracedLightsByTrack, type TracedLights } from '../../src/kit/drumHits';
+import { drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, playOneRideOnFirstRideKeys, tracedLightsByTrack, type TracedLights } from '../../src/kit/drumHits';
 import type { KitLight, PieceId } from '../../src/kit/mapping';
 import { articulationNames } from '../../src/player/tracks';
 import { heardNoteOns, loadFixture, midiFileOf } from './fixtures';
@@ -15,6 +15,13 @@ function litCounts(hits: midi.NoteOnEvent[], traced?: TracedLights): Record<stri
   for (const name of hits.flatMap((hit) => lightNames(hit, traced))) counts[name] = (counts[name] ?? 0) + 1;
   return counts;
 }
+
+/** The keys of a MIDI file's note-ons on General MIDI's two rides and ride bell, in the order they play. */
+const rideKeysOf = (file: midi.MidiFile): number[] =>
+  file.events.flatMap((event) => {
+    const key = event.type === midi.MidiEventType.NoteOn ? (event as midi.NoteOnEvent).noteKey : 0;
+    return [51, 53, 59].includes(key) ? [key] : [];
+  });
 
 function statesOf(piece: PieceId, hits: midi.NoteOnEvent[], traced: TracedLights | undefined): string[] {
   return hits
@@ -130,27 +137,39 @@ describe('the ride of the Kitlight ride sample', () => {
 // Ride Cymbal 2: alphaTab's default kit plays all four Ride Cymbal 2 articulations on key 59, and
 // the kit still lights each as the stroke it is written as.
 // Asked for: more cymbals for larger kits, so Ride Cymbal 2 is a second ride with its own choke.
+// Big kit sounds: the recorded kits play key 59 on the left, where the kit draws a second ride, so a track whose
+// only ride is Ride Cymbal 2 plays and lights it as its one ride, on the right. The player moves it before it
+// generates the MIDI file it plays, as `playOneRideOnFirstRideKeys` does here.
 describe('the ride of the Kitlight Ride Cymbal 2 sample', () => {
   const score = loadFixture('ride-cymbal-2-groove.gp');
+  playOneRideOnFirstRideKeys(score);
   const file = midiFileOf(score);
   const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));
 
-  it('lights the bow, bell, edge or choke each Ride Cymbal 2 note is written as, on the second ride, in the order they play', () => {
+  it('lights the bow, bell, edge or choke each Ride Cymbal 2 note is written as, on its one ride, in the order they play', () => {
     const traced = tracedLightsByTrack(score, new Settings()).get(0);
 
     // Written in the sample: bar 1 middle x5, bell, middle, edge and bar 2 bell, middle x5, choke.
-    expect(statesOf('ride2', heard, traced)).toEqual([
+    expect(statesOf('ride', heard, traced)).toEqual([
       ...['bow', 'bow', 'bow', 'bow', 'bow', 'bell', 'bow', 'edge'],
       ...['bell', 'bow', 'bow', 'bow', 'bow', 'bow', 'choke'],
     ]);
-    expect(statesOf('ride', heard, traced)).toEqual([]);
+    expect(statesOf('ride2', heard, traced)).toEqual([]);
+  });
+
+  it("plays its ride on the first ride's keys, none on Ride Cymbal 2's", () => {
+    // General MIDI's Ride Cymbal 1 is key 51 and its Ride Bell 53; alphaTab plays the first ride's edge and choke
+    // on 51 too. Ride Cymbal 2 is 59.
+    expect(rideKeysOf(file)).toEqual([...[51, 51, 51, 51, 51, 53, 51, 51], ...[53, 51, 51, 51, 51, 51, 51]]);
   });
 });
 
 // Review finding: alphaTab reads the ride bell of a Guitar Pro 6 file as Ride Cymbal 2's bell, on
 // Ride Cymbal 2's key 59, and the kit drew and lit a second ride for a file that has one.
+// Big kit sounds: the recorded kits play key 59 on the left, and the kit draws the one ride on the right.
 describe('the ride of the Kitlight Guitar Pro 6 ride sample', () => {
   const score = loadFixture('ride-groove-gp6.gpx');
+  playOneRideOnFirstRideKeys(score);
   const file = midiFileOf(score);
   const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));
   const traced = tracedLightsByTrack(score, new Settings()).get(0);
@@ -168,6 +187,11 @@ describe('the ride of the Kitlight Guitar Pro 6 ride sample', () => {
       ...['bow', 'bell', 'bow', 'bell', 'bow', 'bell', 'edge', 'bell'],
     ]);
     expect(statesOf('ride2', heard, traced)).toEqual([]);
+  });
+
+  it("plays its bell on the first ride's bell key, not on Ride Cymbal 2's", () => {
+    // General MIDI's Ride Cymbal 1 is key 51 and its Ride Bell 53; alphaTab plays the first ride's edge on 51 too.
+    expect(rideKeysOf(file)).toEqual([...[53, 51, 53, 51, 53, 51, 53, 51], ...[51, 53, 51, 53, 51, 53, 51, 53]]);
   });
 });
 

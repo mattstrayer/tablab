@@ -65,11 +65,13 @@ describe('the kit drawn for a track', () => {
     expect(plan.labels.get('kick2')).toEqual({ code: 'BD', name: 'Kick' });
   });
 
+  // Big kit sounds: the second ride stands on the left, where the recorded kits play it, so a track whose only ride
+  // is Ride Cymbal 2 has the first ride, over the floor tom, as its one ride.
   it('has the second ride alone as the ride when the track plays no other', () => {
     const plan = planOf('ride-cymbal-2-groove.gp');
 
-    expect(plan.pieces.filter((id) => id === 'ride' || id === 'ride2')).toEqual(['ride2']);
-    expect(plan.labels.get('ride2')).toEqual({ code: 'RD', name: 'Ride' });
+    expect(plan.pieces.filter((id) => id === 'ride' || id === 'ride2')).toEqual(['ride']);
+    expect(plan.labels.get('ride')).toEqual({ code: 'RD', name: 'Ride' });
   });
 
   it("lists a hand percussion track's sound with a standard kit behind it", () => {

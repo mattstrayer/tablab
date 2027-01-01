@@ -220,21 +220,59 @@ function* notesOf<Note extends { playbackVelocity: number | null }>(track: Track
 }
 
 /**
- * True when the only stroke a track plays on Ride Cymbal 2 is its bell. alphaTab reads the ride
- * bell of a Guitar Pro 6 file as Ride Cymbal 2's bell, on Ride Cymbal 2's key, though a Guitar Pro 6
- * kit has one ride; the bell of such a track belongs to its one ride. A track that plays any other
- * stroke on Ride Cymbal 2 was written for two rides. The kit, the drum tab and the traced lights all
- * ask this of a track before they read its notes.
+ * True when a track plays one ride and some or all of it on Ride Cymbal 2: when Ride Cymbal 2 is the
+ * only ride it plays, or when the only stroke it plays on Ride Cymbal 2 is the bell. alphaTab reads the
+ * ride bell of a Guitar Pro 6 file as Ride Cymbal 2's bell, on Ride Cymbal 2's key, though a Guitar Pro 6
+ * kit has one ride. Such a track's Ride Cymbal 2 strokes belong to its one ride, drawn where the first
+ * ride is. A track that plays another stroke on Ride Cymbal 2 beside the first ride was written for two
+ * rides. The kit, the drum tab and the traced lights all ask this of a track before they read its notes.
  */
 export function playsOneRide(track: TrackNotesSource<DrumNote>): boolean {
-  let bell = false;
+  let firstRide = false;
+  let secondRide = false;
+  let onlyBell = true;
   for (const note of notesOf(track)) {
     const light = lightOfNote(note);
-    if (light.kind !== 'piece' || light.piece !== 'ride2') continue;
-    if (light.state !== 'bell') return false;
-    bell = true;
+    if (light.kind !== 'piece') continue;
+    if (light.piece === 'ride') firstRide = true;
+    if (light.piece !== 'ride2') continue;
+    secondRide = true;
+    if (light.state !== 'bell') onlyBell = false;
   }
-  return bell;
+  return secondRide && (!firstRide || onlyBell);
+}
+
+/** The key alphaTab's default drum kit plays each stroke of the first ride on. */
+function firstRideKeys(): Map<PieceState, number> {
+  const kit = new model.Track();
+  kit.registerDefaultPercussionArticulations();
+  const keys = new Map<PieceState, number>();
+  for (const articulation of kit.percussionArticulations) {
+    const light = lightForArticulation(articulation);
+    if (light?.kind === 'piece' && light.piece === 'ride') keys.set(light.state, articulation.outputMidiNumber);
+  }
+  return keys;
+}
+
+/**
+ * Moves the Ride Cymbal 2 strokes of each track that plays one ride (`playsOneRide`) to the keys the
+ * first ride plays them on. The recorded kit sounds play Ride Cymbal 2's key on the left, where the kit
+ * draws a second ride, and the first ride's keys on the right, where the kit draws a track's one ride.
+ * alphaTab generates the player's MIDI file after its `scoreLoaded` event, which is where this is
+ * called. A track owns its articulations, so the change stays with the track's score.
+ */
+export function playOneRideOnFirstRideKeys(score: model.Score): void {
+  let keys: Map<PieceState, number> | null = null;
+  for (const track of score.tracks) {
+    if (!playsOneRide(track)) continue;
+    keys ??= firstRideKeys();
+    const fileNames = articulationNames(track);
+    for (const articulation of track.percussionArticulations) {
+      const light = ownLight(articulation, fileNames);
+      if (light.kind !== 'piece' || light.piece !== 'ride2') continue;
+      articulation.outputMidiNumber = keys.get(light.state) ?? keys.get('bow')!;
+    }
+  }
 }
 
 /** Each different light the played notes of a track give, in the order the track first plays them. */
