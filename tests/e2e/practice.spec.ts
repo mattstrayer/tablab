@@ -76,13 +76,14 @@ test('loops the chosen bars and never plays past them', async ({ page }) => {
   expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4']);
 });
 
-// Bug fix: before the sound font had loaded, setting a loop moved playback to the loop's first bar but the
-// bar readout went on showing Bar 1 until playback started.
-test.describe('while the sound font downloads', () => {
+// Bug fixes: before the sound had loaded, setting a loop moved playback to the loop's first bar, but the bar
+// readout, the clock, the notation cursor and the drum tab's shaded bar went on showing bar 1 until playback
+// started. A click on the notation moved only the notation cursor.
+test.describe('while the sound loads', () => {
   // The service worker fetches the sound font itself, out of reach of page.route, which holds it back here.
   test.use({ serviceWorkers: 'block' });
 
-  test('setting a loop shows the loop’s first bar at once', async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       // alphaTab reports positions from its audio worklet, and reports none while the worklet is still loading.
       // Held there, every browser shows the bug.
@@ -91,14 +92,43 @@ test.describe('while the sound font downloads', () => {
     await page.route('**/soundfont/default.sf3', () => {});
     await page.goto('/');
     await expect(barText(page)).toHaveText('Bar 1 / 4');
+  });
+
+  test('setting a loop moves the readout, the clock, the drum tab and the notation cursor to its first bar', async ({ page }) => {
     await setNumber(page, 'loop-from', 3);
     await page.getByTestId('loop').click();
     await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
 
     await expect(barText(page)).toHaveText('Bar 3 / 4');
+    // The demo groove is 92 BPM: bar 3 starts 8 beats in, at 5.2 s, and the four bars last 10.4 s.
+    await expect(page.getByTestId('position')).toHaveText('0:05 / 0:10');
+    await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '3');
+    // alphaTab shades the looped bars from where the loop's first bar begins; its bar cursor starts there too.
+    await expect.poll(() => notationCursorFromLoopStart(page)).toEqual({ x: 0, y: 0 });
+    await expect(page.getByTestId('sound-status')).toHaveText('Loading sound…');
+  });
+
+  test('a click on the notation moves the readout, the clock and the drum tab with the notation cursor', async ({ page }) => {
+    // alphaTab's bar cursor covers bar 1 until playback moves; bar 2 follows it on the demo groove's first line.
+    const barCursor = page.locator('.at-cursor-bar');
+    await expect.poll(async () => (await barCursor.boundingBox())?.width ?? 0).toBeGreaterThan(50);
+    const bar1 = (await barCursor.boundingBox())!;
+    await page.mouse.click(bar1.x + bar1.width + 15, bar1.y + bar1.height / 2);
+
+    await expect(barText(page)).toHaveText('Bar 2 / 4');
+    // Bar 2 starts 4 beats in, at 2.6 s.
+    await expect(page.getByTestId('position')).toHaveText('0:02 / 0:10');
+    await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '2');
     await expect(page.getByTestId('sound-status')).toHaveText('Loading sound…');
   });
 });
+
+/** How far alphaTab's bar cursor sits from the top left of the looped bars it shades, in whole pixels. */
+async function notationCursorFromLoopStart(page: Page): Promise<{ x: number; y: number }> {
+  const cursor = await page.locator('.at-cursor-bar').boundingBox();
+  const loop = await page.locator('.at-selection > div').first().boundingBox();
+  return { x: Math.round(cursor!.x - loop!.x), y: Math.round(cursor!.y - loop!.y) };
+}
 
 // Bug fix: a loop over bars inside repeat signs began at the first pass of its first bar, so a loop over
 // bars 3 and 4 of repeat-groove.gp, which plays bars 1 2 3 2 3 4 5 4 6, also played the repeated bar 2.

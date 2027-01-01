@@ -122,47 +122,79 @@ test('falls back to the ScriptProcessor output when the audio worklet never repo
   await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(1000);
 });
 
-// Bug fix: the fallback rebuilt the player and set the page back to the start of the file, which dropped
-// the track, the bar and the loop the visitor had chosen while the sound loaded.
-test('the ScriptProcessor fallback keeps the chosen track, bar and loop', async ({ page }) => {
-  await page.addInitScript(() => {
-    AudioWorklet.prototype.addModule = () => new Promise(() => {});
-  });
-  // The fallback comes a few seconds after the sound font arrives, so it is held back until the choices are made.
-  let releaseSoundFont!: () => void;
-  const choicesMade = new Promise<void>((resolve) => (releaseSoundFont = resolve));
-  await page.route('**/soundfont/default.sf3', async (route) => {
-    await choicesMade;
-    await route.continue();
-  });
-  await page.goto('/');
-  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
-  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
-  await page.getByTestId('track-picker').selectOption('0');
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
-  await page.getByTestId('loop').click();
-  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
-  releaseSoundFont();
+// Bug fixes: the fallback rebuilt the player and set the page back to the start of the file, which dropped
+// the track, the bar and the loop the visitor had chosen while the sound loaded. Then the bar readout still
+// showed Bar 1 for a moment as the rebuilt player started.
+test.describe('the ScriptProcessor fallback', () => {
+  // The service worker fetches the sound font itself, out of reach of page.route, which holds it back here.
+  test.use({ serviceWorkers: 'block' });
 
-  await expect(page.getByTestId('sound-status')).toHaveAttribute('data-audio-output', 'script-processor', { timeout: 20_000 });
-  await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
-  await expect(page.getByTestId('track-picker')).toHaveValue('0');
-  await expect(page.locator('.score-host text').filter({ hasText: /^gt$/ })).toHaveCount(1);
-  await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('loop-from')).toHaveValue('1');
-  await expect(page.getByTestId('loop-to')).toHaveValue('2');
-  // guitar-and-drums.gp is two bars of 2.4 s.
-  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
-  await expect.poll(positionMs(page)).toBe(2400);
+  test('keeps the chosen track, bar and loop', async ({ page }) => {
+    await page.addInitScript(() => {
+      AudioWorklet.prototype.addModule = () => new Promise(() => {});
+    });
+    // The fallback comes a few seconds after the sound font arrives, so it is held back until the choices are made.
+    let releaseSoundFont!: () => void;
+    const choicesMade = new Promise<void>((resolve) => (releaseSoundFont = resolve));
+    let soundFontHeld = false;
+    await page.route('**/soundfont/default.sf3', async (route) => {
+      soundFontHeld = true;
+      await choicesMade;
+      await route.continue();
+    });
+    await page.goto('/');
+    await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+    await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+    await page.getByTestId('track-picker').selectOption('0');
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
+    await page.getByTestId('loop').click();
+    await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => soundFontHeld).toBe(true);
+    // guitar-and-drums.gp is two bars of 2.4 s.
+    await expect(page.getByTestId('position')).toHaveText('0:02 / 0:04');
+    await watchReadouts(page);
+    releaseSoundFont();
 
-  // The loop over both bars plays on from the end of bar 2 into bar 1, where with no loop playback would stop.
-  await page.getByTestId('play-button').click();
-  await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(4000);
-  await expect.poll(positionMs(page), { timeout: 5000 }).toBeLessThan(1000);
-  await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+    await expect(page.getByTestId('sound-status')).toHaveAttribute('data-audio-output', 'script-processor', { timeout: 20_000 });
+    await expect(page.getByTestId('play-button')).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByTestId('track-picker')).toHaveValue('0');
+    await expect(page.locator('.score-host text').filter({ hasText: /^gt$/ })).toHaveCount(1);
+    await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('loop-from')).toHaveValue('1');
+    await expect(page.getByTestId('loop-to')).toHaveValue('2');
+    await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 2');
+    await expect.poll(positionMs(page)).toBe(2400);
+    expect(await seenReadouts(page)).toEqual({ bars: ['Bar 2 / 2'], clocks: ['0:02 / 0:04'] });
+
+    // The loop over both bars plays on from the end of bar 2 into bar 1, where with no loop playback would stop.
+    await page.getByTestId('play-button').click();
+    await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(4000);
+    await expect.poll(positionMs(page), { timeout: 5000 }).toBeLessThan(1000);
+    await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
+  });
 });
+
+/** Starts recording each text the bar readout and the clock show, from the ones they show now. */
+async function watchReadouts(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const seen = { bars: [] as string[], clocks: [] as string[] };
+    (window as unknown as { __readouts: typeof seen }).__readouts = seen;
+    const follow = (testId: string, texts: string[]) => {
+      const element = document.querySelector(`[data-testid=${testId}]`)!;
+      texts.push(element.textContent!);
+      new MutationObserver(() => {
+        if (texts[texts.length - 1] !== element.textContent) texts.push(element.textContent!);
+      }).observe(element, { childList: true, characterData: true, subtree: true });
+    };
+    follow('bar', seen.bars);
+    follow('position', seen.clocks);
+  });
+}
+
+const seenReadouts = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __readouts: { bars: string[]; clocks: string[] } }).__readouts);
 
 // Bug fix: alphaTab suspends the audio 250 ms after a pause, and Play pressed while the browser was still
 // carrying out that suspend found the audio reading 'running', so no resume was sent; the suspend then went

@@ -151,9 +151,7 @@ export class KitlightEngine {
     // Asked for a loop before the player has its timeline: say so, so the controls do not show a loop that is not set.
     if (range && !aligned) this._events.onLoopRange(null);
     if (range && aligned && (api.tickPosition < aligned.startTick || api.tickPosition > aligned.endTick)) {
-      api.tickPosition = aligned.startTick;
-      // alphaTab reports no position before its audio worklet has loaded, so the readout is told here.
-      this._setCurrentBar(range.fromBar);
+      this._moveTo(aligned.startTick);
     }
   }
 
@@ -164,8 +162,7 @@ export class KitlightEngine {
     const target = barAfterStep(this._currentBar, direction, count, this._loop);
     const tick = stepTick(this._barSpans(), this._api.tickPosition, target, direction);
     if (tick === null) return;
-    this._api.tickPosition = tick;
-    this._setCurrentBar(target);
+    this._moveTo(tick);
   }
 
   /**
@@ -177,8 +174,7 @@ export class KitlightEngine {
     const lookup = this._api.tickCache;
     if (!bars || bars.length === 0 || !lookup) return;
     const target = barWithinLoop(bar, bars.length, this._loop);
-    this._api.tickPosition = lookup.getMasterBar(bars[target - 1]).start;
-    this._setCurrentBar(target);
+    this._moveTo(lookup.getMasterBar(bars[target - 1]).start);
   }
 
   /** Switches between the wrapped page and the single scrolling line, keeping the open score. */
@@ -251,12 +247,15 @@ export class KitlightEngine {
       this._events.onPlaying(playing);
     });
     api.playerPositionChanged.on((e) => {
-      this._events.onPosition(e.currentTime, e.endTime);
-      const place = barPlaceAtTick(this._barSpans(), e.currentTick);
-      this._setCurrentBar((place?.index ?? 0) + 1);
+      // alphaTab calls a handler with the player's latest position as it is added. On a rebuilt player that is the
+      // start of the song, as are its reports until it is sent back to the visitor's position.
+      if (this._resumeAt !== null) return;
       // modifiedTempo is quarter notes per minute with the playback speed applied.
-      if (place) this._events.onTabCursor({ barIndex: place.index, tick: place.tick, ticksPerMs: (e.modifiedTempo * QUARTER_NOTE_TICKS) / 60_000 });
+      this._showPosition(e.currentTick, e.currentTime, e.endTime, (e.modifiedTempo * QUARTER_NOTE_TICKS) / 60_000);
     });
+    // A click on the notation moves playback inside alphaTab, which moves its own cursor at once but reports the
+    // move to the page only from its audio thread.
+    api.beatMouseUp.on(() => this._showUnreportedMove(api.tickPosition));
     api.playbackRangeChanged.on((e) => this._onRangeChanged(e.playbackRange));
   }
 
@@ -292,6 +291,37 @@ export class KitlightEngine {
     if (bar === this._currentBar) return;
     this._currentBar = bar;
     this._events.onBar(bar);
+  }
+
+  /** Shows a position on the clock, the bar readout and the drum tab; alphaTab moves the notation cursor on a report of its own. */
+  private _showPosition(tick: number, currentMs: number, endMs: number, ticksPerMs: number): void {
+    this._events.onPosition(currentMs, endMs);
+    const place = barPlaceAtTick(this._barSpans(), tick);
+    this._setCurrentBar((place?.index ?? 0) + 1);
+    if (place) this._events.onTabCursor({ barIndex: place.index, tick: place.tick, ticksPerMs });
+  }
+
+  private _moveTo(tick: number): void {
+    this._api.tickPosition = tick;
+    // The arrow keys step from the bar the readout shows, so it moves before the player reports the move.
+    this._setCurrentBar(barNumberAtTick(this._barSpans(), tick));
+    this._showUnreportedMove(tick);
+  }
+
+  /**
+   * alphaTab reports positions from its audio thread, which sends none before the audio worklet has loaded,
+   * so until then a move of playback is shown here. The times are the ones the player reports: song time
+   * over the playback speed.
+   */
+  private _showUnreportedMove(tick: number): void {
+    const api = this._api;
+    const lookup = api.tickCache;
+    if (api.player?.isReady || !lookup) return;
+    const endTick = this._barSpans().at(-1)?.end ?? 0;
+    const speed = api.playbackSpeed;
+    // Nothing plays before the player is ready, so the drum tab's cursor has no tempo to glide at.
+    this._showPosition(tick, lookup.tickToTime(tick) / speed, lookup.tickToTime(endTick) / speed, 0);
+    moveNotationCursor(api, tick);
   }
 
   /** The ticks of whole bars, from where the first begins to just before the one after the last. */
@@ -412,9 +442,7 @@ export class KitlightEngine {
     if (tick === null) return;
     this._resumeAt = null;
     if (this._loop) this.setLoop(this._loop);
-    this._api.tickPosition = tick;
-    // setLoop may have shown the loop's first bar; the readout goes back to the visitor's bar.
-    this._setCurrentBar(barNumberAtTick(this._barSpans(), tick));
+    this._moveTo(tick);
   }
 
   /** Points the kit and the drum tab at the track that is now drawn; they show only for a percussion track. */
@@ -431,6 +459,17 @@ export class KitlightEngine {
     this._pending = null;
     this._events.onMessage(name ? unreadableFileMessage(name) : 'Kitlight hit a problem drawing this tab.');
   }
+}
+
+/**
+ * Moves the notation cursor to `tick` as a report of a seek from the player would. alphaTab has no public way
+ * to do this; it makes the same call for a click on the notation while paused, before the player answers.
+ */
+function moveNotationCursor(api: AlphaTabApi, tick: number): void {
+  const cursor = api as unknown as {
+    _cursorUpdateTick(tick: number, stop: boolean, cursorSpeed: number, shouldScroll: boolean, forceUpdate: boolean): void;
+  };
+  cursor._cursorUpdateTick(tick, false, 1, false, true);
 }
 
 /** The audio context of the player's Web Audio output. Once it is read, alphaTab no longer suspends the context itself. */
