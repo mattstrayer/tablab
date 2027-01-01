@@ -94,6 +94,15 @@ test('every transport control is on screen on a desktop', async ({ page }) => {
   await expect(page.getByTestId('more')).toBeHidden();
 });
 
+// Small-screen task: WebKit on a Mac drew the desktop's selects 23px tall, as it ignores min-height on a styled
+// select; they are to be at least the 36px the stylesheet names for every control.
+test('the track and kit sound selects are at least 36px tall on a desktop', async ({ page }) => {
+  await openWithBand(page);
+  for (const testId of ['track-picker', 'kit-sound']) {
+    expect((await boxOf(page.getByTestId(testId))).height, testId).toBeGreaterThanOrEqual(36);
+  }
+});
+
 // Task goal (2): the window can change between the desktop and the phone arrangement while a file is open.
 // Drums.gp5 has 17 bars: wrapped to the page it needs several lines, and as one scrolling line it is numbered once.
 test('narrowing the window to a phone shape switches to one scrolling line and back', async ({ page }) => {

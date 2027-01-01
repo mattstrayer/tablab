@@ -116,6 +116,11 @@ input[type='number'],
   font: inherit;
 }
 
+/* WebKit on a Mac draws a select at its own height whatever min-height says, and follows height. */
+select {
+  height: 36px;
+}
+
 input[type='number'] {
   width: 4.5rem;
   padding: 0 8px;
@@ -377,7 +382,7 @@ input:disabled {
   padding: 0 10px;
 }
 
-/* WebKit on a Mac draws a select at its own height whatever min-height says, and follows height. */
+/* min-height alone does not reach WebKit's select; see select above. */
 .app[data-layout='phone'] select {
   height: 48px;
 }
