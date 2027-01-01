@@ -5,7 +5,8 @@ import { lightForNoteKey } from '../../src/kit/mapping';
 import { KIT_SOUNDS } from '../../src/player/kitSounds';
 
 // Kit sound request: free drum kit sounds, with a couple of options such as rock and jazz, so the kit sounds
-// natural rather than like MIDI. Each recorded kit is read here as the page's player reads it: through alphaTab's
+// natural rather than like MIDI. More kit sounds request: more presets beside those two, metal among them, built
+// and balanced the same way. Each recorded kit is read here as the page's player reads it: through alphaTab's
 // synthesizer, loaded after GeneralUser GS.
 
 const SAMPLE_RATE = 44_100;
@@ -38,7 +39,7 @@ function hit(fonts: Uint8Array[], key: number): Float32Array {
 
 const peakOf = (samples: Float32Array): number => samples.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0);
 
-/** 1 for the same sound at any level, near 0 for two different recordings. */
+/** 1 for the same sound at any level, and nearer 0 the less two recordings have in common. */
 function likeness(a: Float32Array, b: Float32Array): number {
   let ab = 0;
   let aa = 0;
@@ -72,7 +73,10 @@ describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sou
   const kitHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser, kitBytes], key)]));
 
   it('plays a recording of its own, not the GeneralUser GS sound, for every piece of the drawn kit', () => {
-    const alike = PIECE_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.5);
+    // A key left on the GeneralUser GS sound reads 1. A recording of a drum tuned like the GeneralUser GS one reads
+    // highest of a kit's own sounds: the Metal and Studio snares ring at 210 and 204 Hz beside its 206 Hz and read
+    // 0.59 and 0.58. No other key reads above 0.32.
+    const alike = PIECE_KEYS.filter((key) => Math.abs(likeness(kitHits.get(key)!, generalUserHits.get(key)!)) > 0.9);
     expect(alike).toEqual([]);
   });
 

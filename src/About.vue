@@ -24,22 +24,41 @@
       </li>
       <li>
         <b>GeneralUser GS</b> version 2.0.3, by S. Christian Collins, is the sound font the band plays with, and the
-        drums too when the kit sound is General MIDI. The Rock and Jazz kit sounds keep its percussion for every
-        sound that is not a piece of the drawn kit, such as a cowbell, and for the click. It is licensed under the
+        drums too when the kit sound is General MIDI. The recorded kit sounds keep its percussion for every sound
+        that is not a piece of the drawn kit, such as a cowbell, and for the click. It is licensed under the
         GeneralUser GS License v2.0.
         Website: <a href="https://www.schristiancollins.com/generaluser.php">schristiancollins.com</a>.
         Licence text: <a href="licences/GeneralUser-GS-licence.txt">GeneralUser GS License v2.0</a>.
       </li>
       <li data-testid="kit-sound-credits">
-        The <b>Rock</b> and <b>Jazz</b> kit sounds are recordings of real drums. Rock plays
-        <b>Big Rusty Drums</b> by Karoryfer Samples, and Jazz plays <b>Virtuosity Drums</b> by Versilian Studios and
-        Karoryfer Samples. Both libraries are dedicated to the public domain under CC0 1.0 Universal. For Kitlight,
-        each hit's microphones are mixed to one channel, trimmed, brought to one level and packed into a sound font.
-        Sources:
-        <a href="https://github.com/sfzinstruments/karoryfer.big-rusty-drums">github.com/sfzinstruments/karoryfer.big-rusty-drums</a>
-        and
-        <a href="https://github.com/sfzinstruments/virtuosity_drums">github.com/sfzinstruments/virtuosity_drums</a>.
-        Licence text: <a href="licences/CC0-1.0.txt">CC0 1.0 Universal</a>.
+        The <b>Rock</b>, <b>Jazz</b>, <b>Metal</b>, <b>Studio</b> and <b>Brushes</b> kit sounds are recordings of
+        real drums. For Kitlight, each hit's microphones are mixed to one channel, trimmed, brought to one level and
+        packed into a sound font.
+        <ul class="kit-sources">
+          <li>
+            Rock plays <b>Big Rusty Drums</b> by Karoryfer Samples, Jazz plays <b>Virtuosity Drums</b> by Versilian
+            Studios and Karoryfer Samples, and Brushes plays <b>Swirly Drums</b> by Karoryfer Samples. These
+            libraries are dedicated to the public domain under CC0 1.0 Universal.
+            Sources:
+            <a href="https://github.com/sfzinstruments/karoryfer.big-rusty-drums">github.com/sfzinstruments/karoryfer.big-rusty-drums</a>,
+            <a href="https://github.com/sfzinstruments/virtuosity_drums">github.com/sfzinstruments/virtuosity_drums</a>
+            and
+            <a href="https://github.com/sfzinstruments/karoryfer.swirly-drums">github.com/sfzinstruments/karoryfer.swirly-drums</a>.
+            Licence text: <a href="licences/CC0-1.0.txt">CC0 1.0 Universal</a>.
+          </li>
+          <li>
+            Metal plays <b>MuldjordKit</b> by Lars Muldjord and the DrumGizmo team, with the cross-stick and the
+            hi-hat pedal of DRSKit, and Studio plays <b>DRSKit</b> by the DrumGizmo team (Lars Muldjord and Bent
+            Bisballe Nyeng) and Jes Eiler of DRSDrums. Both are used in the SFZ ports by kinwie and are licensed
+            under Creative Commons Attribution 4.0 International (CC BY 4.0). Their makers are not connected with
+            Kitlight and have not endorsed it.
+            Sources:
+            <a href="https://github.com/sfzinstruments/DrumGizmo.MuldjordKit">github.com/sfzinstruments/DrumGizmo.MuldjordKit</a>
+            and
+            <a href="https://github.com/sfzinstruments/DrumGizmo.DRSKit">github.com/sfzinstruments/DrumGizmo.DRSKit</a>.
+            Licence text: <a href="licences/CC-BY-4.0.txt">CC BY 4.0</a>.
+          </li>
+        </ul>
       </li>
       <li>
         <b>Bravura</b> is the music font the notation is drawn with, by Steinberg Media Technologies GmbH. It is
@@ -95,5 +114,14 @@
 
 .credits li {
   margin-bottom: 0.9rem;
+}
+
+.kit-sources {
+  margin-top: 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.kit-sources li {
+  margin-bottom: 0.5rem;
 }
 </style>

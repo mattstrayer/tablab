@@ -20,6 +20,9 @@ export interface KitSound {
 export const KIT_SOUNDS = [
   { id: 'rock', label: 'Rock', file: 'kits/rock.sf3', gain: gains.rock },
   { id: 'jazz', label: 'Jazz', file: 'kits/jazz.sf3', gain: gains.jazz },
+  { id: 'metal', label: 'Metal', file: 'kits/metal.sf3', gain: gains.metal },
+  { id: 'studio', label: 'Studio', file: 'kits/studio.sf3', gain: gains.studio },
+  { id: 'brushes', label: 'Brushes', file: 'kits/brushes.sf3', gain: gains.brushes },
   { id: 'midi', label: 'General MIDI', file: null, gain: 1 },
 ] as const satisfies readonly KitSound[];
 

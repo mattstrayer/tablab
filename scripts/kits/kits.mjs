@@ -1,5 +1,6 @@
 // The drum kits Kitlight builds from recorded samples, and where each sample comes from.
-// Both libraries are published under CC0 1.0, which allows copying, changing and redistributing them.
+// Every library is published under CC0 1.0 or CC BY 4.0. Both allow copying, changing and redistributing the
+// samples; CC BY 4.0 asks for credit and a note of what was changed, which the About page and the README give.
 
 /** A microphone level as the library's own mapping sets it: a MIDI controller value out of 127. */
 const level = (controller) => controller / 127;
@@ -64,9 +65,80 @@ const virtuosity = (piece, articulation) => ({
   file: `${piece}_${articulation}`,
 });
 
+/** @type {KitSource} */
+const MULDJORD_KIT = {
+  name: 'MuldjordKit',
+  author: 'Lars Muldjord and the DrumGizmo team, in the SFZ port by kinwie',
+  licence: 'CC BY 4.0',
+  repository: 'https://github.com/sfzinstruments/DrumGizmo.MuldjordKit',
+  commit: 'fc165714974aa843125ce88597f341b31376e1d5',
+};
+
+/** @type {KitSource} */
+const DRS_KIT = {
+  name: 'DRSKit',
+  author: 'the DrumGizmo team (Lars Muldjord and Bent Bisballe Nyeng) and Jes Eiler of DRSDrums, in the SFZ port by kinwie',
+  licence: 'CC BY 4.0',
+  repository: 'https://github.com/sfzinstruments/DrumGizmo.DRSKit',
+  commit: 'b01448990a31f722542f1812e56159a97a6a2a82',
+};
+
+/** @type {KitSource} */
+const SWIRLY_DRUMS = {
+  name: 'Swirly Drums',
+  author: 'Karoryfer Samples',
+  licence: 'CC0 1.0 Universal',
+  repository: 'https://github.com/sfzinstruments/karoryfer.swirly-drums',
+  commit: 'c40dafe0011cb2e54c0c220ff0fa308a11fc60f5',
+};
+
+/**
+ * A DrumGizmo kit records each hit on every microphone of the kit at once, one file a microphone, named by the
+ * hit's number, the piece and the microphone. The hits of a piece are numbered from soft to loud.
+ */
+const drumGizmo = (kit, piece, microphones) => ({
+  mics: Object.entries(microphones).map(([mic, gain]) => ({
+    dir: `DrumGizmo/${kit}/Samples/${piece}`,
+    suffix: `-${piece}-${mic}.flac`,
+    gain,
+  })),
+  file: '{layer}',
+});
+
+// MuldjordKit's files are at the level each microphone was recorded, with no mix of the library's own. Its
+// ambience pair is as loud as the close microphones, so it is mixed well under them, which keeps the kit tight.
+// The cymbals have no close microphone and play from the overheads.
+const MULDJORD_ROOM = { OHL: 1, OHR: 1, AmbL: 0.25, AmbR: 0.25 };
+const muldjord = (piece, close = {}) => drumGizmo('MuldjordKit', piece, { ...close, ...MULDJORD_ROOM });
+
+// DRSKit's overheads are nearly as loud as its close microphones. The two of a pair add up when mixed to one
+// channel, so each is halved.
+const DRS_ROOM = { OHL: 0.5, OHR: 0.5, AmbL: 0.5, AmbR: 0.5 };
+const drs = (piece, close = {}) => drumGizmo('DRSKit', piece, { ...close, ...DRS_ROOM });
+const DRS_SNARE = { Snare_top: 1, Snare_bottom: 0.5 };
+
+/**
+ * Swirly Drums has a dry recording of each hit and a "wet" one of the room. `microphones` are the dry files of a
+ * hit by the end of their name, and `room` the share of the wet recording, both as the library's own kit sets them
+ * (Programs/Basic_kit.sfz).
+ */
+const swirly = (folder, name, microphones, room) => ({
+  mics: Object.entries(microphones).flatMap(([suffix, gain]) => [
+    { dir: `Samples/${folder}`, suffix: `${suffix}.wav`, gain },
+    ...(room > 0 ? [{ dir: `Samples/wet/${folder}`, suffix: `${suffix}.wav`, gain: gain * room }] : []),
+  ]),
+  file: `${name}_vl{layer}_rr1`,
+});
+const SWIRLY_KICK = { _beater: level(70), _reso: level(100) };
+const SWIRLY_SNARE = { _top: level(80), _btm: level(100) };
+const SWIRLY_TOM = { '': level(80) };
+const SWIRLY_FULL = { '': level(100) };
+const SWIRLY_ROOM = { snare: level(50), hihat: level(13), tom: level(35), cymbal: level(40) };
+
 /**
  * `layers` are the library's velocity layers to keep, soft to loud; `file` has `{layer}` where the layer number goes.
- * `seconds` is the longest a sample is kept before it fades out.
+ * `seconds` is the longest a sample is kept before it fades out. A piece with a `source` of its own is recorded in
+ * that library, not the kit's.
  */
 export const KITS = [
   {
@@ -124,13 +196,112 @@ export const KITS = [
       { name: 'Flat ride crash', keys: [52], pan: PAN.china, ...virtuosity('flatride', 'crash_vl{layer}.flac'), layers: [2, 3, 4], seconds: 5 },
     ],
   },
+  {
+    id: 'metal',
+    title: 'Kitlight Metal Kit',
+    source: MULDJORD_KIT,
+    pieces: [
+      // The kick's own microphone holds its low end and the trigger channel its click.
+      { name: 'Kick', keys: [35, 36], pan: PAN.kick, ...muldjord('KdrumR', { KdrumR: 1, Trigger: 1 }), layers: [3, 7, 13, 20, 25], seconds: 1 },
+      { name: 'Snare', keys: [38], pan: PAN.snare, ...muldjord('Snare', { Snare_top: 1, Snare_bottom: 0.5 }), layers: [6, 15, 27, 42, 54], seconds: 1.2 },
+      // The library has no rimshot: the rimshot key plays the harder half of the snare's hits at every strength.
+      { name: 'Snare hard', keys: [40], pan: PAN.snare, ...muldjord('Snare', { Snare_top: 1, Snare_bottom: 0.5 }), layers: [24, 38, 48, 56], seconds: 1.2 },
+      // MuldjordKit's other snare stroke is a stick left to bounce on the head, and it has no hi-hat pedal. Both
+      // come from DRSKit, which the same team recorded.
+      { name: 'Cross-stick', keys: [37], pan: PAN.snare, source: DRS_KIT, ...drs('Snare_rim', DRS_SNARE), layers: [2, 5, 8, 10], seconds: 0.8 },
+      { name: 'Hi-hat closed', keys: [42], pan: PAN.hihat, choke: HIHAT_CHOKE, ...muldjord('HihatClosed', { Hihat: 1 }), layers: [3, 8, 13, 17, 21], seconds: 0.7 },
+      { name: 'Hi-hat pedal', keys: [44], pan: PAN.hihat, choke: HIHAT_CHOKE, source: DRS_KIT, ...drs('Hihat_foot', { Hihat: 1 }), layers: [2, 5, 8], seconds: 0.6 },
+      { name: 'Hi-hat open', keys: [46], pan: PAN.hihat, choke: HIHAT_CHOKE, ...muldjord('HihatOpen', { Hihat: 1 }), layers: [3, 6, 9, 12, 17], seconds: 3 },
+      { name: 'Tom 1', keys: [tuned(50, 200), 48], pan: PAN.tom1, ...muldjord('Tom1', { Tom1: 1 }), layers: [2, 4, 6, 8], seconds: 2.5 },
+      { name: 'Tom 2', keys: [47], pan: PAN.tom2, ...muldjord('Tom2', { Tom2: 1 }), layers: [1, 3, 6, 9], seconds: 2.5 },
+      { name: 'Tom 3', keys: [45], pan: PAN.tom3, ...muldjord('Tom3', { Tom3: 1 }), layers: [2, 4, 6, 9], seconds: 3 },
+      { name: 'Floor tom', keys: [43, tuned(41, -200)], pan: PAN.floor, ...muldjord('Tom4', { Tom4: 1 }), layers: [2, 4, 7, 10], seconds: 3 },
+      { name: 'Crash left', keys: [49], pan: PAN.crash1, ...muldjord('CrashL'), layers: [2, 4, 6, 8], seconds: 6 },
+      // The library has no splash cymbal: the crash a fifth higher rings shorter and brighter, as a small cymbal does.
+      { name: 'Splash', keys: [tuned(55, 700)], pan: PAN.splash, sameSamplesAs: 'Crash left' },
+      { name: 'Crash right', keys: [57], pan: PAN.crash2, ...muldjord('CrashR'), layers: [2, 4, 7, 10], seconds: 6 },
+      { name: 'Ride bow', keys: [51], pan: PAN.ride, ...muldjord('RideR', { RideR: 1 }), layers: [1, 3, 6, 8], seconds: 5 },
+      { name: 'Ride bell', keys: [53], pan: PAN.ride, ...muldjord('RideRBell', { RideR: 1 }), layers: [2, 4, 6, 8], seconds: 5 },
+      // General MIDI's second ride is the kit's second ride cymbal.
+      { name: 'Left ride', keys: [59], pan: PAN.ride, ...muldjord('RideL', { RideL: 1 }), layers: [1, 3, 7, 10], seconds: 6 },
+      { name: 'China', keys: [52], pan: PAN.china, ...muldjord('China'), layers: [2, 4, 6, 9], seconds: 5 },
+    ],
+  },
+  {
+    id: 'studio',
+    title: 'Kitlight Studio Kit',
+    source: DRS_KIT,
+    pieces: [
+      { name: 'Kick', keys: [35, 36], pan: PAN.kick, ...drs('Kdrum_with_contact', { Kdrum_front: 1, Kdrum_back: 1 }), layers: [3, 8, 13, 17, 21], seconds: 1 },
+      { name: 'Snare', keys: [38], pan: PAN.snare, ...drs('Snare', DRS_SNARE), layers: [9, 19, 28, 38, 47], seconds: 1.2 },
+      // The library has no rimshot: the rimshot key plays the harder half of the snare's hits at every strength.
+      { name: 'Snare hard', keys: [40], pan: PAN.snare, ...drs('Snare', DRS_SNARE), layers: [25, 34, 42, 49], seconds: 1.2 },
+      { name: 'Cross-stick', keys: [37], pan: PAN.snare, ...drs('Snare_rim', DRS_SNARE), layers: [2, 5, 8, 10], seconds: 0.8 },
+      { name: 'Hi-hat closed', keys: [42], pan: PAN.hihat, choke: HIHAT_CHOKE, ...drs('Hihat_closed', { Hihat: 1 }), layers: [3, 6, 9, 13, 17], seconds: 0.7 },
+      { name: 'Hi-hat pedal', keys: [44], pan: PAN.hihat, choke: HIHAT_CHOKE, ...drs('Hihat_foot', { Hihat: 1 }), layers: [2, 5, 8], seconds: 0.6 },
+      { name: 'Hi-hat open', keys: [46], pan: PAN.hihat, choke: HIHAT_CHOKE, ...drs('Hihat_open', { Hihat: 1 }), layers: [2, 6, 10, 13], seconds: 3 },
+      // The kit has one hanging tom and two floor toms, so each serves the General MIDI toms next to its own.
+      { name: 'Tom 1', keys: [tuned(50, 200), 48], pan: PAN.tom1, ...drs('Tom1', { Tom1: 1 }), layers: [3, 10, 16, 22], seconds: 2.5 },
+      { name: 'Tom 1 low', keys: [tuned(47, -200)], pan: PAN.tom2, sameSamplesAs: 'Tom 1' },
+      { name: 'Tom 2 high', keys: [tuned(45, 200)], pan: PAN.tom3, sameSamplesAs: 'Tom 2' },
+      { name: 'Tom 2', keys: [43], pan: PAN.floor, ...drs('Tom2', { Tom2: 1 }), layers: [2, 8, 12, 17], seconds: 3 },
+      { name: 'Tom 3', keys: [41], pan: PAN.floor, ...drs('Tom3', { Tom3: 1 }), layers: [2, 8, 12, 17], seconds: 3 },
+      { name: 'Crash left', keys: [49], pan: PAN.crash1, ...drs('Crash_left_shank'), layers: [2, 5, 8, 10], seconds: 6 },
+      // The library has no splash cymbal: the crash a fifth higher rings shorter and brighter, as a small cymbal does.
+      { name: 'Splash', keys: [tuned(55, 700)], pan: PAN.splash, sameSamplesAs: 'Crash left' },
+      { name: 'Crash right', keys: [57], pan: PAN.crash2, ...drs('Crash_right_shank'), layers: [2, 4, 7, 9], seconds: 6 },
+      { name: 'Ride bow', keys: [51], pan: PAN.ride, ...drs('Ride_tip', { Ride: 1 }), layers: [2, 5, 8, 10], seconds: 5 },
+      { name: 'Ride bell', keys: [53], pan: PAN.ride, ...drs('Ride_shank_bell', { Ride: 1 }), layers: [2, 4, 7, 9], seconds: 5 },
+      // General MIDI's second ride is the ride with a sizzle chain on it, and its china, which the kit does not
+      // have, the ride crashed with the shank of the stick.
+      { name: 'Sizzle ride', keys: [59], pan: PAN.ride, ...drs('Ride_tip_chain', { Ride: 1 }), layers: [2, 4, 7, 9], seconds: 6 },
+      { name: 'Crashed ride', keys: [52], pan: PAN.china, ...drs('Ride_shank', { Ride: 1 }), layers: [2, 5, 8, 11], seconds: 5 },
+    ],
+  },
+  {
+    id: 'brushes',
+    title: 'Kitlight Brushes Kit',
+    source: SWIRLY_DRUMS,
+    pieces: [
+      // The library's kick is a marching bass drum played with a pedal; its own kit gives it no room.
+      { name: 'Kick', keys: [35, 36], pan: PAN.kick, ...swirly('marching_kick', 'marching_kick', SWIRLY_KICK, 0), layers: [5, 10, 14, 18, 22], seconds: 1 },
+      { name: 'Snare', keys: [38], pan: PAN.snare, ...swirly('snare_main', 'snare_hit', SWIRLY_SNARE, SWIRLY_ROOM.snare), layers: [3, 6, 8, 10, 12], seconds: 1.5 },
+      // Brushes play no rimshot or cross-stick. The rimshot key plays a hit at the edge of the head, and the
+      // cross-stick key a dig: the brush pressed into the head, short and dry.
+      { name: 'Snare edge', keys: [40], pan: PAN.snare, ...swirly('snare_edge', 'snare_edge', SWIRLY_SNARE, SWIRLY_ROOM.snare), layers: [3, 6, 8, 10], seconds: 1.5 },
+      { name: 'Snare dig', keys: [37], pan: PAN.snare, ...swirly('snare_dig', 'snare_dig', SWIRLY_SNARE, SWIRLY_ROOM.snare), layers: [2, 4, 6], seconds: 0.8 },
+      { name: 'Hi-hat closed', keys: [42], pan: PAN.hihat, choke: HIHAT_CHOKE, ...swirly('hat_closed', 'hh_closed', SWIRLY_FULL, SWIRLY_ROOM.hihat), layers: [3, 6, 9, 12], seconds: 0.7 },
+      { name: 'Hi-hat pedal', keys: [44], pan: PAN.hihat, choke: HIHAT_CHOKE, ...swirly('hat_foot', 'hh_foot', SWIRLY_FULL, SWIRLY_ROOM.hihat), layers: [3, 6, 9], seconds: 0.6 },
+      { name: 'Hi-hat open', keys: [46], pan: PAN.hihat, choke: HIHAT_CHOKE, ...swirly('hat_open', 'hh_open', SWIRLY_FULL, SWIRLY_ROOM.hihat), layers: [4, 8, 11, 14], seconds: 3 },
+      { name: 'Tom 8', keys: [50], pan: PAN.tom1, ...swirly('tom_vhi', 'tom_vhi', SWIRLY_TOM, SWIRLY_ROOM.tom), layers: [3, 6, 9], seconds: 2 },
+      { name: 'Tom 10', keys: [48], pan: PAN.tom1, ...swirly('tom_mhi', 'tom_mhi', SWIRLY_TOM, SWIRLY_ROOM.tom), layers: [4, 7, 10], seconds: 2 },
+      { name: 'Tom 12', keys: [47], pan: PAN.tom2, ...swirly('tom_xmed', 'tom_xmed', SWIRLY_TOM, SWIRLY_ROOM.tom), layers: [4, 7, 10], seconds: 2.5 },
+      { name: 'Tom 13', keys: [45], pan: PAN.tom3, ...swirly('tom_mlow', 'tom_mlow', SWIRLY_TOM, SWIRLY_ROOM.tom), layers: [4, 8, 12], seconds: 2.5 },
+      { name: 'Tom 16', keys: [43, tuned(41, -200)], pan: PAN.floor, ...swirly('tom_floor', 'tom_floor', SWIRLY_TOM, SWIRLY_ROOM.tom), layers: [4, 8, 12], seconds: 3 },
+      { name: 'Crash', keys: [49], pan: PAN.crash1, ...swirly('crash', 'crash', SWIRLY_FULL, SWIRLY_ROOM.cymbal), layers: [4, 8, 12], seconds: 6 },
+      // The kit has one whole crash, so the second crash is the same cymbal a tone lower, as a larger one sounds.
+      { name: 'Crash low', keys: [tuned(57, -200)], pan: PAN.crash2, sameSamplesAs: 'Crash' },
+      { name: 'Splash', keys: [55], pan: PAN.splash, ...swirly('splash', 'splash', SWIRLY_FULL, SWIRLY_ROOM.cymbal), layers: [4, 8, 12], seconds: 4 },
+      { name: 'Ride', keys: [51], pan: PAN.ride, ...swirly('ride', 'ride', SWIRLY_FULL, SWIRLY_ROOM.cymbal), layers: [5, 9, 12, 15], seconds: 5 },
+      // The library plays the ride with a brush on its bow only. The bell key plays it a fourth higher, which
+      // pings as a bell does, and General MIDI's second ride a tone lower.
+      { name: 'Ride high', keys: [tuned(53, 500)], pan: PAN.ride, sameSamplesAs: 'Ride' },
+      { name: 'Ride low', keys: [tuned(59, -200)], pan: PAN.ride, sameSamplesAs: 'Ride' },
+      { name: 'China', keys: [52], pan: PAN.china, ...swirly('china', 'china', SWIRLY_FULL, SWIRLY_ROOM.cymbal), layers: [4, 8, 12], seconds: 5 },
+    ],
+  },
 ];
 
-/** The sample files of `kit`, as paths in its source repository. */
-export function sourceFilesOf(kit) {
+/** The libraries `kit` is recorded in, the kit's own first. */
+export function sourcesOf(kit) {
+  return [...new Set([kit.source, ...kit.pieces.flatMap((piece) => (piece.source ? [piece.source] : []))])];
+}
+
+/** The sample files `kit` takes from `source`, as paths in that source's repository. */
+export function sourceFilesOf(kit, source) {
   const files = [];
   for (const piece of kit.pieces) {
-    if (!piece.mics) continue;
+    if (!piece.mics || (piece.source ?? kit.source) !== source) continue;
     for (const layer of piece.layers) {
       for (const mic of piece.mics) files.push(sourcePath(piece, mic, layer));
     }
@@ -139,7 +310,7 @@ export function sourceFilesOf(kit) {
 }
 
 export function sourcePath(piece, mic, layer) {
-  return `${mic.dir}/${mic.prefix ?? ''}${piece.file.replace('{layer}', String(layer))}`;
+  return `${mic.dir}/${mic.prefix ?? ''}${piece.file.replace('{layer}', String(layer))}${mic.suffix ?? ''}`;
 }
 
 /**

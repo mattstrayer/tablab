@@ -1,9 +1,9 @@
 // Builds the drum kit sound fonts in public/kits from recorded samples: `pnpm make-kits`.
 //
-// Each kit is a small SF3 file with one percussion preset. The keys of the drawn kit play samples of one
-// sample library, mixed from its microphones to mono; every other General MIDI percussion key keeps the sound of
-// GeneralUser GS, copied unchanged from alphaTab's default sound font. The player loads a kit after that font,
-// and alphaTab plays a preset from the sound font loaded last.
+// Each kit is a small SF3 file with one percussion preset. The keys of the drawn kit play samples of a sample
+// library, or of two for a piece the first does not record, mixed from its microphones to mono; every other
+// General MIDI percussion key keeps the sound of GeneralUser GS, copied unchanged from alphaTab's default sound
+// font. The player loads a kit after that font, and alphaTab plays a preset from the sound font loaded last.
 //
 // Every kit key is balanced to the loudness of the GeneralUser GS key it replaces, measured through alphaTab's
 // own synthesizer. A recorded hit has a sharper peak than a GeneralUser GS one, so at full level it is still a
@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { midi, synth } from '@coderline/alphatab';
-import { KITS, sourceFilesOf, sourcePath } from './kits/kits.mjs';
+import { KITS, sourceFilesOf, sourcePath, sourcesOf } from './kits/kits.mjs';
 import {
   GEN,
   SAMPLE_TYPE_OGG,
@@ -221,7 +221,7 @@ function fallbackPercussion(font, replaced) {
  * alone sets how loud a soft hit plays.
  */
 function prepareKit(kit, font) {
-  const dir = fetchSource(kit.source, sourceFilesOf(kit));
+  const dirs = new Map(sourcesOf(kit).map((source) => [source, fetchSource(source, sourceFilesOf(kit, source))]));
   const keys = kit.pieces.flatMap((piece) => piece.keys.map((key) => key.key ?? key));
   const fallback = fallbackPercussion(font, new Set(keys));
   const samples = [...fallback.samples];
@@ -229,7 +229,7 @@ function prepareKit(kit, font) {
   for (const piece of kit.pieces) {
     if (!piece.mics) continue;
     const indexes = piece.layers.map((layer, index) => {
-      const shaped = shape(mixLayer(dir, piece, layer), piece.seconds);
+      const shaped = shape(mixLayer(dirs.get(piece.source ?? kit.source), piece, layer), piece.seconds);
       const gain = SAMPLE_PEAK / peakOf(shaped);
       samples.push({
         name: `${piece.name} ${index + 1}`.slice(0, 19),
@@ -298,10 +298,13 @@ function assembleKit({ kit, fallback, samples, sampleIndexes }, attenuation, sho
   };
   const isGlobalZone = (zone) => genOf(zone, GEN.instrument) === undefined;
   if (!isGlobalZone(fallback.presetZones[0])) throw new Error('GeneralUser GS percussion has no global preset zone to lower');
+  const credits = sourcesOf(kit).map(
+    (source) => `${source.name} by ${source.author} (${source.licence}), ${source.repository} at ${source.commit}`,
+  );
   return writeSoundFont({
     name: kit.title,
     comment:
-      `Kit pieces: ${kit.source.name} by ${kit.source.author} (${kit.source.licence}), ${kit.source.repository} at ${kit.source.commit}. ` +
+      `Kit pieces: ${credits.join('; ')}. Mixed to one channel, trimmed, levelled and encoded for Kitlight. ` +
       'Other percussion: GeneralUser GS 2.0.3 by S. Christian Collins (GeneralUser GS License v2.0).',
     presets: [
       {
@@ -415,7 +418,8 @@ for (const kit of KITS) {
   const shortfallDecibels = shortfall * ATTENUATION_UNIT_DB;
   gains[kit.id] = Number((10 ** (shortfallDecibels / 20)).toFixed(2));
   console.log(
-    `${path.relative(root, file)}: ${(bytes.length / 1e6).toFixed(2)} MB, ${prepared.keys.length} keys from ${kit.source.name}, ` +
+    `${path.relative(root, file)}: ${(bytes.length / 1e6).toFixed(2)} MB, ${prepared.keys.length} keys from ` +
+      `${sourcesOf(kit).map((source) => source.name).join(' and ')}, ` +
       `${shortfallDecibels.toFixed(1)} dB under GeneralUser GS at full level (gain ${gains[kit.id]})`,
   );
   if (args.includes('--verbose')) {

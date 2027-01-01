@@ -8,6 +8,7 @@ import { installAudioMeter, peak, resetPeak } from './audioMeter';
 // Kit sound request: free drum kit sounds with a couple of options, such as rock and jazz, that the player picks
 // from, so the kit sounds natural rather than like MIDI. The demo groove, which plays with no file open, is drums
 // only, so every sound these tests hear is the kit.
+// More kit sounds request: more presets beside Rock and Jazz, metal among them: Metal, Studio and Brushes.
 
 const positionMs = (page: Page) => async () =>
   Number(await page.getByTestId('position').getAttribute('data-position-ms'));
@@ -47,13 +48,13 @@ function renderedPeak(kitFile: string | null): number {
   return loudest;
 }
 
-test('the kit sound starts on Rock and offers Jazz and General MIDI, and only a picked kit is fetched', async ({ page }) => {
+test('the kit sound starts on Rock and offers Jazz, Metal, Studio, Brushes and General MIDI, and only a picked kit is fetched', async ({ page }) => {
   const fetched = watchKitFiles(page);
   await openApp(page);
   const picker = page.getByRole('combobox', { name: 'Kit sound' });
 
   await expect(picker).toBeInViewport();
-  await expect(picker.locator('option')).toHaveText(['Rock', 'Jazz', 'General MIDI']);
+  await expect(picker.locator('option')).toHaveText(['Rock', 'Jazz', 'Metal', 'Studio', 'Brushes', 'General MIDI']);
   await expect(picker).toHaveValue('rock');
   await expect(picker).toHaveAttribute('data-loaded', 'rock');
   expect(fetched).toEqual(['rock.sf3']);
@@ -65,17 +66,35 @@ test('the kit sound starts on Rock and offers Jazz and General MIDI, and only a 
   await picker.selectOption({ label: 'Jazz' });
   await expect(picker).toHaveAttribute('data-loaded', 'jazz');
   expect(fetched).toEqual(['rock.sf3', 'jazz.sf3']);
+
+  await picker.selectOption({ label: 'Metal' });
+  await expect(picker).toHaveAttribute('data-loaded', 'metal');
+  expect(fetched).toEqual(['rock.sf3', 'jazz.sf3', 'metal.sf3']);
   await expect(page.getByTestId('message')).toHaveCount(0);
 });
 
-// What is heard tells the kits apart: with each kit's recordings and its gain the groove peaks at a level of its
-// own. Rock without its recordings would peak 41% higher and without its gain 32% lower; Jazz 42% and 54%.
+// The file each pick fetches, beside Rock's, which a first visit loads on arrival.
+const PICKED_FILES: Record<(typeof KIT_SOUNDS)[number]['id'], string[]> = {
+  rock: ['rock.sf3'],
+  jazz: ['rock.sf3', 'jazz.sf3'],
+  metal: ['rock.sf3', 'metal.sf3'],
+  studio: ['rock.sf3', 'studio.sf3'],
+  brushes: ['rock.sf3', 'brushes.sf3'],
+  midi: ['rock.sf3'],
+};
+
+// What is heard shows a kit's recordings and its gain are both playing. Without its recordings the groove would
+// peak 41% higher on Rock, 42% on Jazz and 56% on Metal, Studio and Brushes; without its gain it would peak 32%
+// lower on Rock and 51% to 55% lower on the others. Studio and Brushes peak within 1% of each other and Rock
+// within 5% of General MIDI, so the file the page fetched is what tells those apart.
 for (const kit of KIT_SOUNDS) {
   test(`the drums play the ${kit.label} kit sound once it is picked`, async ({ page }) => {
+    const fetched = watchKitFiles(page);
     await openApp(page);
     const picker = page.getByTestId('kit-sound');
     await picker.selectOption(kit.id);
     await expect(picker).toHaveAttribute('data-loaded', kit.id);
+    expect(fetched).toEqual(PICKED_FILES[kit.id]);
 
     await resetPeak(page);
     await page.getByTestId('play-button').click();

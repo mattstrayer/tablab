@@ -4,6 +4,8 @@ import { expect, test } from '@playwright/test';
 // credits GeneralUser GS and Bravura with their licence texts, and says the app is not affiliated with TabToolkit
 // or Agile Partners.
 // Kit sound request: each source of the recorded kit sounds and its licence is recorded, here where visitors read it.
+// More kit sounds request: the same for the Metal, Studio and Brushes kit sounds, two of them under CC BY 4.0,
+// which asks for this credit.
 test('the About page credits every part with its source and licence, and links each licence text', async ({ page }) => {
   await page.goto('/#about');
   const about = page.getByTestId('about');
@@ -19,7 +21,17 @@ test('the About page credits every part with its source and licence, and links e
   const kitSounds = about.getByTestId('kit-sound-credits');
   await expect(kitSounds).toContainText('Big Rusty Drums by Karoryfer Samples');
   await expect(kitSounds).toContainText('Virtuosity Drums by Versilian Studios and Karoryfer Samples');
-  for (const source of ['github.com/sfzinstruments/karoryfer.big-rusty-drums', 'github.com/sfzinstruments/virtuosity_drums']) {
+  await expect(kitSounds).toContainText('Swirly Drums by Karoryfer Samples');
+  await expect(kitSounds).toContainText('MuldjordKit by Lars Muldjord and the DrumGizmo team');
+  await expect(kitSounds).toContainText('DRSKit by the DrumGizmo team (Lars Muldjord and Bent Bisballe Nyeng) and Jes Eiler of DRSDrums');
+  await expect(kitSounds).toContainText('Creative Commons Attribution 4.0 International (CC BY 4.0)');
+  for (const source of [
+    'github.com/sfzinstruments/karoryfer.big-rusty-drums',
+    'github.com/sfzinstruments/virtuosity_drums',
+    'github.com/sfzinstruments/karoryfer.swirly-drums',
+    'github.com/sfzinstruments/DrumGizmo.MuldjordKit',
+    'github.com/sfzinstruments/DrumGizmo.DRSKit',
+  ]) {
     await expect(kitSounds.getByRole('link', { name: source })).toHaveAttribute('href', `https://${source}`);
   }
 
@@ -28,6 +40,7 @@ test('the About page credits every part with its source and licence, and links e
     { href: 'licences/GeneralUser-GS-licence.txt', marker: 'GeneralUser GS v2.0.3' },
     { href: 'licences/Bravura-OFL-1.1.txt', marker: 'SIL OPEN FONT LICENSE Version 1.1' },
     { href: 'licences/CC0-1.0.txt', marker: 'CC0 1.0 Universal' },
+    { href: 'licences/CC-BY-4.0.txt', marker: 'Creative Commons Attribution 4.0 International Public License' },
   ];
   for (const { href, marker } of licences) {
     await expect(about.locator(`a[href="${href}"]`)).toHaveCount(1);
