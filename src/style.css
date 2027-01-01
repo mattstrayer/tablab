@@ -374,6 +374,11 @@ input:disabled {
   padding: 0 10px;
 }
 
+/* WebKit on a Mac draws a select at its own height whatever min-height says, and follows height. */
+.app[data-layout='phone'] select {
+  height: 48px;
+}
+
 .app[data-layout='phone'] .transport {
   display: block;
   padding: 8px;
