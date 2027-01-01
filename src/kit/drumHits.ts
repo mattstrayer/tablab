@@ -1,6 +1,7 @@
 import { midi, model, type Settings } from '@coderline/alphatab';
 import { articulationNames } from '../player/tracks';
 import { lightForArticulation, lightForNoteKey, sameLight, type KitLight, type PieceId, type PieceState } from './mapping';
+import kickPans from './kickPans.json';
 
 /** General MIDI reserves channel 10 (index 9) for percussion; alphaTab plays every drum track on it. */
 export const PERCUSSION_CHANNEL = 9;
@@ -30,6 +31,22 @@ export function percussionNotesByTrack(file: midi.MidiFile): Map<number, Map<num
     notesByTrack.set(event.track, notes);
   }
   return notesByTrack;
+}
+
+/** Only tracks that play both kick keys draw them apart; other tracks can still play either kick in the middle. */
+export function doubleKickTracks(notesByTrack: ReadonlyMap<number, TrackNotes>): Set<number> {
+  return new Set([...notesByTrack].filter(([, notes]) => kickPans.every(({ key }) => notes.has(key))).map(([track]) => track));
+}
+
+/** The stereo keys are local to the recorded fonts; leave the score's articulations and traced lights intact. */
+export function routeDoubleKicks(file: midi.MidiFile, tracks: ReadonlySet<number>): void {
+  for (const event of file.events) {
+    if (event.type !== midi.MidiEventType.NoteOn && event.type !== midi.MidiEventType.NoteOff) continue;
+    const note = event as midi.NoteOnEvent | midi.NoteOffEvent;
+    if (!tracks.has(note.track) || !isPercussionChannel(note.channel)) continue;
+    const kick = kickPans.find(({ key }) => key === note.noteKey);
+    if (kick) note.noteKey = kick.stereoKey;
+  }
 }
 
 /**
@@ -190,8 +207,10 @@ export function lightsOfHit(
   hit: midi.NoteOnEvent,
   traced: TracedLights | undefined,
   fileNames: ReadonlyMap<number, string>,
+  stereoKicks = false,
 ): readonly KitLight[] {
-  return traced?.get(hitId(hit.tick, hit.noteKey)) ?? [lightForNoteKey(hit.noteKey, fileNames)];
+  const key = (stereoKicks ? kickPans.find(({ stereoKey }) => stereoKey === hit.noteKey)?.key : undefined) ?? hit.noteKey;
+  return traced?.get(hitId(hit.tick, key)) ?? [lightForNoteKey(key, fileNames)];
 }
 
 /** As much of a track as holds its notes. */

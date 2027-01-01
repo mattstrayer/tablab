@@ -109,6 +109,28 @@ for (const kit of KIT_SOUNDS) {
   });
 }
 
+// Double-kick request: switching kits reloads the playback keys without moving the playhead.
+test('switching between Rock and General MIDI keeps the two-kick score at its loop and position', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('big-kit.gp');
+  const picker = page.getByTestId('kit-sound');
+  await expect(picker).toHaveAttribute('data-loaded', 'rock');
+  const loop = page.getByTestId('loop');
+  await loop.click();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  for (let bar = 1; bar < 5; bar++) await page.keyboard.press('ArrowRight');
+  // Four 4/4 bars at 100 bpm put the playhead at 9.6 seconds.
+  await expect.poll(positionMs(page)).toBe(9600);
+
+  for (const kit of ['midi', 'rock']) {
+    await picker.selectOption(kit);
+    await expect(picker).toHaveAttribute('data-loaded', kit);
+    await expect(loop).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(positionMs(page)).toBe(9600);
+  }
+});
+
 // alphaTab pauses a playing song when it is given a new sound font, which a pick would otherwise leave paused.
 test('a kit sound picked while the song plays takes over without stopping it', async ({ page }) => {
   await openApp(page);

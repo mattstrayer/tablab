@@ -8,7 +8,7 @@ import {
   type model,
 } from '@coderline/alphatab';
 import { DEMO_GROOVE_NAME, DEMO_GROOVE_TEX } from '../demo/demoGroove';
-import { drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, playOneRideOnFirstRideKeys, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
+import { doubleKickTracks, drumHits, lightsOfHit, lightsOfTrack, percussionNotesByTrack, playOneRideOnFirstRideKeys, routeDoubleKicks, tracedLightsByTrack, type TracedLights, type TrackNotes } from '../kit/drumHits';
 import { planKit, type KitPlan } from '../kit/kitPlan';
 import type { KitLight } from '../kit/mapping';
 import { barAfterStep, barNumberAtTick, barPlaceAtTick, barSpansOf, barWithinLoop, loopSpan, stepTick, type BarRange, type BarSpan } from '../practice/bars';
@@ -95,6 +95,8 @@ export class KitlightEngine {
   private _current: { name: string; bytes: Uint8Array | null } = { name: DEMO_GROOVE_NAME, bytes: null };
   private _selectedTrack = -1;
   private _drumNotesByTrack = new Map<number, TrackNotes>();
+  private _doubleKickTracks = new Set<number>();
+  private _stereoKicks = false;
   private _tracedLights = new Map<number, TracedLights>();
   private _fileNames: ReadonlyMap<number, string> = new Map();
   private _destroyed = false;
@@ -103,7 +105,7 @@ export class KitlightEngine {
   private _loop: BarRange | null = null;
   private _currentBar = 1;
   private _spans: { lookup: unknown; bars: BarSpan[] } = { lookup: null, bars: [] };
-  /** While a rebuilt player loads the open score again: the tick the visitor was at, gone back to once it has the timeline. */
+  /** The tick to restore after reloading the timeline for a rebuilt player or a change between General MIDI and a recorded kit. */
   private _resumeAt: number | null = null;
 
   constructor(
@@ -242,7 +244,11 @@ export class KitlightEngine {
     this._applyPractice();
 
     api.midiLoad.on((file) => {
-      this._drumNotesByTrack = percussionNotesByTrack(file);
+      const notes = percussionNotesByTrack(file);
+      this._doubleKickTracks = doubleKickTracks(notes);
+      this._stereoKicks = Boolean(this._sound?.kitFile) && this._doubleKickTracks.size > 0;
+      if (this._stereoKicks) routeDoubleKicks(file, this._doubleKickTracks);
+      this._drumNotesByTrack = this._stereoKicks ? percussionNotesByTrack(file) : notes;
       // midiLoad comes with the score and settings this file was generated from.
       this._tracedLights = api.score ? tracedLightsByTrack(api.score, api.settings) : new Map();
     });
@@ -252,7 +258,8 @@ export class KitlightEngine {
       const hits = drumHits(e.events, this._drumNotesByTrack.get(this._selectedTrack));
       if (hits.length === 0) return;
       const traced = this._tracedLights.get(this._selectedTrack);
-      this._events.onDrumHits(hits.flatMap((hit) => lightsOfHit(hit, traced, this._fileNames)));
+      const stereoKicks = this._stereoKicks && this._doubleKickTracks.has(this._selectedTrack);
+      this._events.onDrumHits(hits.flatMap((hit) => lightsOfHit(hit, traced, this._fileNames, stereoKicks)));
     });
     api.scoreLoaded.on((score) => this._onScoreLoaded(score));
     api.midiLoaded.on(() => this._onRebuiltTimeline());
@@ -430,7 +437,8 @@ export class KitlightEngine {
     const kit = kitSoundOf(this._practice.kitSound);
     const [font, kitFile] = await Promise.all([
       this._soundFile(SOUND_FONT_FILE),
-      kit.file ? this._soundFile(kit.file) : null,
+      // The old worker can still control a page while its replacement activates.
+      kit.file ? this._soundFile(`${kit.file}?v=2`) : null,
     ]);
     // A later pick overtook this one while its file was on the way.
     if (this._destroyed || kit.id !== this._practice.kitSound) return;
@@ -444,6 +452,13 @@ export class KitlightEngine {
     else if (this._kitSoundFailed) this._events.onMessage(null);
     this._kitSoundFailed = failed;
     this._sound = { font, kit: kitFile ? kit : kitSoundOf('midi'), kitFile };
+    if (this._doubleKickTracks.size > 0 && this._stereoKicks !== Boolean(kitFile)) {
+      const api = this._api;
+      // General MIDI has no stereo kick keys. Loading new MIDI resets the timeline as well as pausing it.
+      if (api.playerState === synth.PlayerState.Playing) this._resumeAfterSound = true;
+      this._resumeAt ??= api.tickPosition;
+      api.loadMidiForScore();
+    }
     this._giveSoundToPlayer();
   }
 
@@ -533,7 +548,7 @@ export class KitlightEngine {
   }
 
   /**
-   * The rebuilt player has the score's timeline: the loop is set on it again and the position
+   * The player has the reloaded timeline: the loop is set on it again and the position
    * goes back to where the visitor was, kept inside the loop by the player.
    */
   private _onRebuiltTimeline(): void {

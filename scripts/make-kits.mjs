@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { midi, synth } from '@coderline/alphatab';
 import { KITS, sourceFilesOf, sourcePath, sourcesOf } from './kits/kits.mjs';
+import kickPans from '../src/kit/kickPans.json' with { type: 'json' };
 import {
   GEN,
   SAMPLE_TYPE_OGG,
@@ -261,22 +262,26 @@ function assembleKit({ kit, fallback, samples, sampleIndexes }, attenuation, sho
     for (const entry of piece.keys) {
       const key = entry.key ?? entry;
       const cents = entry.cents ?? 0;
+      const stereo = kickPans.find((kick) => kick.key === key);
+      const variants = stereo ? [[key, piece.pan], [stereo.stereoKey, stereo.pan]] : [[key, piece.pan]];
       indexes.forEach((sampleIndex, layer) => {
-        const gens = [
-          { oper: GEN.keyRange, amount: rangeAmount(key, key) },
-          { oper: GEN.velRange, amount: rangeAmount(...ranges[layer]) },
-          { oper: GEN.pan, amount: signedAmount(piece.pan * 5) },
-          { oper: GEN.initialAttenuation, amount: attenuation.get(key) ?? 0 },
-        ];
-        if (cents !== 0) {
-          gens.push({ oper: GEN.coarseTune, amount: signedAmount(Math.trunc(cents / 100)) });
-          gens.push({ oper: GEN.fineTune, amount: signedAmount(cents % 100) });
+        for (const [playedKey, pan] of variants) {
+          const gens = [
+            { oper: GEN.keyRange, amount: rangeAmount(playedKey, playedKey) },
+            { oper: GEN.velRange, amount: rangeAmount(...ranges[layer]) },
+            { oper: GEN.pan, amount: signedAmount(pan * 5) },
+            { oper: GEN.initialAttenuation, amount: attenuation.get(key) ?? 0 },
+          ];
+          if (cents !== 0) {
+            gens.push({ oper: GEN.coarseTune, amount: signedAmount(Math.trunc(cents / 100)) });
+            gens.push({ oper: GEN.fineTune, amount: signedAmount(cents % 100) });
+          }
+          if (piece.choke) gens.push({ oper: GEN.exclusiveClass, amount: piece.choke });
+          // The root key follows the zone's key so a stereo copy is not transposed.
+          gens.push({ oper: GEN.overridingRootKey, amount: playedKey });
+          gens.push({ oper: GEN.sampleID, amount: sampleIndex });
+          zones.push({ gens, mods: [] });
         }
-        if (piece.choke) gens.push({ oper: GEN.exclusiveClass, amount: piece.choke });
-        // The root key is the key itself, so every key plays its sample at the recorded pitch.
-        gens.push({ oper: GEN.overridingRootKey, amount: key });
-        gens.push({ oper: GEN.sampleID, amount: sampleIndex });
-        zones.push({ gens, mods: [] });
       });
     }
   }

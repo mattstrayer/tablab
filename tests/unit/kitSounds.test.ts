@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { midi, synth } from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
+import { doubleKickTracks, percussionNotesByTrack, routeDoubleKicks } from '../../src/kit/drumHits';
 import { layoutKit } from '../../src/kit/kitLayout';
 import { planKit } from '../../src/kit/kitPlan';
 import { lightForNoteKey } from '../../src/kit/mapping';
 import { KIT_SOUNDS } from '../../src/player/kitSounds';
+import { loadFixture, midiFileOf } from './fixtures';
 
 // Kit sound request: free drum kit sounds, with a couple of options such as rock and jazz, so the kit sounds
 // natural rather than like MIDI. More kit sounds request: more presets beside those two, metal among them, built
@@ -94,6 +96,15 @@ function sideDrawn(key: number): Side {
 // General MIDI's Ride Cymbal 1, Ride Bell and Ride Cymbal 2.
 const RIDE_KEYS = [51, 53, 59];
 
+// General MIDI's Acoustic Bass Drum and Bass Drum 1, which open Kitlight's big-kit sample in that order.
+const KICK_KEYS = [35, 36];
+const bigKitMidi = midiFileOf(loadFixture('big-kit.gp'));
+const openingKicks = KICK_KEYS.map((key) => bigKitMidi.events.find(
+  (event): event is midi.NoteOnEvent => event instanceof midi.NoteOnEvent && event.track === 0 && event.noteKey === key,
+)!);
+const drawnKicks = layoutKit(planKit(openingKicks.map(({ noteKey }) => lightForNoteKey(noteKey))).pieces).kicks;
+routeDoubleKicks(bigKitMidi, doubleKickTracks(percussionNotesByTrack(bigKitMidi)));
+
 const generalUserHits = new Map(PERCUSSION_KEYS.map((key) => [key, hit([generalUser], key)]));
 
 describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sound', (kit) => {
@@ -124,6 +135,13 @@ describe.each(KIT_SOUNDS.filter((kit) => kit.file !== null))('the $label kit sou
   it('plays each ride from the side the kit draws it', () => {
     const heard = RIDE_KEYS.map((key) => `${key} ${sideHeard(kitHits.get(key)!)}`);
     expect(heard).toEqual(RIDE_KEYS.map((key) => `${key} ${sideDrawn(key)}`));
+  });
+
+  // Double-kick request: make each recorded kick sound from the side the kit draws it.
+  it('plays the big kit’s two kicks on the sides drawn and leaves either lone kick centered', () => {
+    const heard = openingKicks.map(({ noteKey }) => sideHeard(hit([generalUser, kitBytes], noteKey)));
+    expect(heard).toEqual(drawnKicks.map(({ cx }) => cx < 0 ? 'left' : 'right'));
+    expect(KICK_KEYS.map((key) => sideHeard(kitHits.get(key)!))).toEqual(['middle', 'middle']);
   });
 
   it('is as loud as General MIDI on every key once the player applies its gain', () => {
