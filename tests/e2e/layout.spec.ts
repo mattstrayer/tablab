@@ -115,6 +115,7 @@ test('every transport control is on screen on a desktop', async ({ page }) => {
 for (const size of [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
+  { width: 1000, height: 700 },
   { width: 900, height: 700 },
 ]) {
   test(`desktop window ${size.width}x${size.height}: Loop stands beside its bars and the bar takes two rows`, async ({ page }) => {

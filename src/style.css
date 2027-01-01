@@ -494,15 +494,21 @@ input:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-/* In a window narrower than a laptop's, the first row holds Loop and its bars only without the word Speed
-   and with a shorter slider; the controls then take two rows, not three. */
-@media (max-width: 980px) {
+/* In a window narrower than a laptop's, the first row holds Loop and its bars only without the word Speed,
+   with a shorter slider and closer groups; the controls then take two rows, not three. DejaVu Sans, the
+   system font of many Linux desktops, is wider than the fonts of macOS and iOS: the full first row needs
+   1012px in it, so 1020px leaves a little over, and the compact one fits a window 900px wide. */
+@media (max-width: 1020px) {
+  .transport {
+    column-gap: 14px;
+  }
+
   .speed .group-label {
     display: none;
   }
 
   .speed-slider {
-    width: 6.25rem;
+    width: 5.5rem;
   }
 }
 
