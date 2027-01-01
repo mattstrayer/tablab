@@ -145,6 +145,7 @@ export class KitlightEngine {
   setLoop(range: BarRange | null): void {
     const api = this._api;
     const aligned = range ? this._rangeTicks(range) : null;
+    const from = api.tickPosition;
     this._loop = aligned ? range : null;
     api.isLooping = aligned !== null;
     api.playbackRange = aligned;
@@ -152,6 +153,9 @@ export class KitlightEngine {
     if (range && !aligned) this._events.onLoopRange(null);
     if (range && aligned && (api.tickPosition < aligned.startTick || api.tickPosition > aligned.endTick)) {
       this._moveTo(aligned.startTick);
+    } else if (api.tickPosition !== from) {
+      // With the sound loaded, the player moves into the new range itself as the range is set.
+      this._scrollNotationTo(api.tickPosition);
     }
   }
 
@@ -306,6 +310,23 @@ export class KitlightEngine {
     // The arrow keys step from the bar the readout shows, so it moves before the player reports the move.
     this._setCurrentBar(barNumberAtTick(this._barSpans(), tick));
     this._showUnreportedMove(tick);
+    this._scrollNotationTo(tick);
+  }
+
+  /**
+   * alphaTab scrolls the notation to its cursor only while the song plays. For a move while paused it scrolls here,
+   * as playback would scroll it, and only when the bar is not wholly in view, so a step along a line in view leaves
+   * the notation where the visitor put it.
+   */
+  private _scrollNotationTo(tick: number): void {
+    const api = this._api;
+    // While the song plays, alphaTab scrolls to the cursor itself when the player reports the move.
+    if (api.playerState === synth.PlayerState.Playing) return;
+    const beat = api.tickCache?.findBeat(new Set([this._selectedTrack]), tick)?.beat;
+    // No bounds until alphaTab has drawn the score.
+    const bounds = beat ? api.boundsLookup?.findBeat(beat) : null;
+    if (!beat || !bounds) return;
+    if (!whollyInView(bounds.barBounds.masterBarBounds.visualBounds, this._host, this._viewport)) api.scrollToBeat(beat);
   }
 
   /**
@@ -470,6 +491,21 @@ function moveNotationCursor(api: AlphaTabApi, tick: number): void {
     _cursorUpdateTick(tick: number, stop: boolean, cursorSpeed: number, shouldScroll: boolean, forceUpdate: boolean): void;
   };
   cursor._cursorUpdateTick(tick, false, 1, false, true);
+}
+
+/**
+ * Whether `box` of the drawn notation lies wholly in the part of `viewport` in view. alphaTab's bounds are CSS
+ * pixels from the top left of the element it draws in, `host`.
+ */
+function whollyInView(box: { x: number; y: number; w: number; h: number }, host: HTMLElement, viewport: HTMLElement): boolean {
+  const drawn = host.getBoundingClientRect();
+  const frame = viewport.getBoundingClientRect();
+  // The client box leaves out the borders and the scroll bars.
+  const left = frame.left + viewport.clientLeft;
+  const top = frame.top + viewport.clientTop;
+  const x = drawn.left + box.x;
+  const y = drawn.top + box.y;
+  return x >= left && x + box.w <= left + viewport.clientWidth && y >= top && y + box.h <= top + viewport.clientHeight;
 }
 
 /** The audio context of the player's Web Audio output. Once it is read, alphaTab no longer suspends the context itself. */

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAudioMeter, peak, resetPeak } from './audioMeter';
 import { contrastReadings } from './contrast';
 import { litNames, watchKitLights } from './kitLights';
+import { barPoint } from './tabBars';
 
 const positionMs = (page: Page) => async () =>
   Number(await page.getByTestId('position').getAttribute('data-position-ms'));
@@ -121,7 +122,73 @@ test.describe('while the sound loads', () => {
     await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '2');
     await expect(page.getByTestId('sound-status')).toHaveText('Loading sound…');
   });
+
+  // Notation scroll task goal: a move to a bar on a later line of notation while paused left the notation where
+  // it was, so the notation cursor could sit out of view.
+  test('a click on a bar of the drum tab on a later line of notation scrolls the notation to the cursor', async ({ page }) => {
+    await page.getByTestId('file-input').setInputFiles('tests/fixtures/Drums.gp5');
+    await expect(barText(page)).toHaveText('Bar 1 / 17');
+    await waitForTallNotation(page);
+    await page.locator('.drum-tab-scroll').evaluate((view) => {
+      const bar = view.querySelector('.drum-tab-staff g[data-bar="16"]')!.getBoundingClientRect();
+      view.scrollLeft += bar.left - view.getBoundingClientRect().left - 100;
+    });
+    const point = await barPoint(page, 16);
+    await page.mouse.click(point.x, point.y);
+
+    await expect(barText(page)).toHaveText('Bar 16 / 17');
+    await expect.poll(notationCursor(page)).toEqual({ belowFirstView: true, inView: true });
+    await expect(page.getByTestId('sound-status')).toHaveText('Loading sound…');
+  });
 });
+
+// Notation scroll task goal: setting a loop while paused moved the notation cursor to the loop's first bar, on a
+// later line of notation, but left the notation where it was, so the cursor sat out of view.
+test('setting a loop on a later line of notation scrolls the notation to the cursor', async ({ page }) => {
+  await openApp(page, 'Drums.gp5');
+  await waitForTallNotation(page);
+  await setNumber(page, 'loop-from', 16);
+  await page.getByTestId('loop').click();
+
+  await expect(barText(page)).toHaveText('Bar 16 / 17');
+  await expect.poll(notationCursor(page)).toEqual({ belowFirstView: true, inView: true });
+});
+
+/**
+ * Waits until alphaTab has drawn a score more than four times as tall as the notation's box, as Drums.gp5 is in a
+ * desktop window, and placed its bar cursor, which it does once the whole score is drawn.
+ */
+async function waitForTallNotation(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.getByTestId('score').evaluate((box) => {
+        const cursor = box.querySelector('.at-cursor-bar')!.getBoundingClientRect();
+        return box.scrollHeight > 4 * box.clientHeight && cursor.height > 1;
+      }),
+    )
+    .toBe(true);
+}
+
+/**
+ * Whether alphaTab's bar cursor sits lower in the drawn notation than the notation's box reaches before it is
+ * scrolled, and whether it lies wholly in the part of the box in view.
+ */
+const notationCursor = (page: Page) => () =>
+  page.getByTestId('score').evaluate((box) => {
+    const cursor = box.querySelector('.at-cursor-bar')!.getBoundingClientRect();
+    const drawn = box.querySelector('.score-host')!.getBoundingClientRect();
+    const frame = box.getBoundingClientRect();
+    const top = frame.top + box.clientTop;
+    const left = frame.left + box.clientLeft;
+    return {
+      belowFirstView: cursor.top - drawn.top > box.clientHeight,
+      inView:
+        cursor.top >= top - 1 &&
+        cursor.bottom <= top + box.clientHeight + 1 &&
+        cursor.left >= left - 1 &&
+        cursor.right <= left + box.clientWidth + 1,
+    };
+  });
 
 /** How far alphaTab's bar cursor sits from the top left of the looped bars it shades, in whole pixels. */
 async function notationCursorFromLoopStart(page: Page): Promise<{ x: number; y: number }> {
