@@ -81,6 +81,7 @@ for (const size of [
   });
 }
 
+// Task goal (1) and (3): on a desktop the transport bar shows every practice control.
 test('every transport control is on screen on a desktop', async ({ page }) => {
   await openWithBand(page);
   const transport = await boxOf(page.getByTestId('transport'));

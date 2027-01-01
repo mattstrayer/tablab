@@ -46,6 +46,7 @@ test('portrait: one scrolling line of notation, the kit under it, no page scroll
   expect(await lineStartNumbers(page)()).toEqual(['1']);
 });
 
+// Task goal (2): on a phone in portrait the transport has thumb-sized buttons.
 test('portrait: the transport buttons are thumb-sized', async ({ page }) => {
   await openPhone(page);
   // 44 CSS pixels is the smallest touch target Apple's guidelines ask for; WCAG 2.2 asks 24.
@@ -63,6 +64,7 @@ test('portrait: the transport buttons are thumb-sized', async ({ page }) => {
   }
 });
 
+// Task goal: the layout as drawn on the plan card, whose phone transport opens on this row.
 test('portrait: the first row is Loop, Click, Play, slower, speed and faster, as drawn on the plan', async ({ page }) => {
   await openPhone(page);
   const order = ['loop', 'metronome', 'play-button', 'slower', 'speed-value', 'faster'];
@@ -85,6 +87,8 @@ test('portrait: the clock and the bar number are on screen, each on one line', a
   }
 });
 
+// Task goal (2) and (3): the thumb-sized phone transport has no room for every control, so More holds the
+// count-in, loop bars and volumes, and the page stays put.
 test('portrait: More opens the count-in, loop bars and volumes without moving the page', async ({ page }) => {
   await openPhone(page);
   const more = page.getByTestId('more');
@@ -160,6 +164,7 @@ test('portrait: nothing sounds before a tap, then Play starts the music and the 
   await expect(page.getByTestId('speed-value')).toHaveText('105%');
 });
 
+// Task goal (1) and (2): the top bar's name, Open tab file, file name and track picker stay on an upright phone.
 test('portrait: the top bar keeps the name, Open tab file, the file name and the track picker on screen', async ({ page }) => {
   await openPhone(page);
   // A file name too long for the width is cut short with an ellipsis, not allowed to push the rest off screen.
