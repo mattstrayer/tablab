@@ -106,6 +106,24 @@ test('shows a plain message for a file it cannot read, then opens a MusicXML fil
   await expect(page.getByTestId('message')).toHaveCount(0);
 });
 
+
+// UI task: the message about a file that could not be read goes away when the visitor dismisses it, and gives
+// the notation back its room.
+test('the message about an unreadable file can be dismissed', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 1 / 4');
+  const stageHeight = async () => (await page.getByTestId('score').boundingBox())!.height;
+  const whole = await stageHeight();
+  await page.getByTestId('file-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('this is not a tab file') });
+  await expect(page.getByTestId('message')).toBeVisible();
+  expect(await stageHeight()).toBeLessThan(whole);
+
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await expect(page.getByTestId('message')).toHaveCount(0);
+  expect(await stageHeight()).toBe(whole);
+  await expect(page.getByTestId('file-name')).toHaveText('Kitlight demo groove');
+});
+
 // Task goal (4): fall back to the ScriptProcessor output when the worklet does not report ready.
 test('falls back to the ScriptProcessor output when the audio worklet never reports ready', async ({ page }) => {
   await page.addInitScript(() => {

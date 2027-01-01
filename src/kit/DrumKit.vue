@@ -297,7 +297,11 @@ const jingles = computed(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: var(--bg);
+  /* A soft light behind the kit and a floor under it, so the kit stands on a stage instead of hanging in the dark. */
+  background:
+    radial-gradient(ellipse 46% 62% at 50% 46%, rgba(150, 175, 230, 0.1), transparent),
+    linear-gradient(to top, rgba(255, 255, 255, 0.04), transparent 30%),
+    var(--bg);
 }
 
 .kit {
@@ -729,6 +733,11 @@ const jingles = computed(() => {
     width: auto;
     min-width: 0;
   }
+}
+
+/* The transport's bar slider is thumb-sized on a phone and hangs 14px over the panel's lower edge. */
+.app[data-layout='phone'] .kit-panel {
+  padding-bottom: 16px;
 }
 
 /* On a phone held upright every row of names takes height from the notation, so the names are set smaller. */

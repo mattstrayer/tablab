@@ -95,6 +95,18 @@ test.describe('while the sound loads', () => {
     await expect(barText(page)).toHaveText('Bar 1 / 4');
   });
 
+  // UI task: the note that the sound is loading stands over the kit's corner, so it is no row of the bar's.
+  test('the note that the sound is loading stands above the bar, and Play waits', async ({ page }) => {
+    const status = page.getByTestId('sound-status');
+    await expect(status).toHaveText('Loading sound…');
+    await expect(status).toBeVisible();
+    const note = (await status.boundingBox())!;
+    const transport = (await page.getByTestId('transport').boundingBox())!;
+    expect(note.width).toBeGreaterThan(80);
+    expect(note.y + note.height).toBeLessThanOrEqual(transport.y);
+    await expect(page.getByTestId('play-button')).toBeDisabled();
+  });
+
   test('setting a loop moves the readout, the clock, the drum tab and the notation cursor to its first bar', async ({ page }) => {
     await setNumber(page, 'loop-from', 3);
     await page.getByTestId('loop').click();
@@ -539,4 +551,120 @@ test('text and control outlines meet WCAG AA contrast, also when a toggle is on'
   expect(stripTitle[0].ratio).toBeGreaterThanOrEqual(4.5);
   expect(outlines.length).toBeGreaterThan(8);
   expect(outlines.filter((reading) => reading.ratio < 3)).toEqual([]);
+});
+
+// UI task: once the sound is ready its note has nothing to tell a visitor who can see Play, so it takes no room;
+// a screen reader still hears it.
+test('the sound note takes no room once the sound is ready', async ({ page }) => {
+  await openApp(page);
+  const status = page.getByTestId('sound-status');
+  await expect(status).toHaveText('Sound ready');
+  await expect(status).toHaveAttribute('role', 'status');
+  const note = (await status.boundingBox())!;
+  expect(note.width).toBeLessThanOrEqual(1);
+  expect(note.height).toBeLessThanOrEqual(1);
+});
+
+// UI task: a slider along the bar's top edge shows how far into the piece the playback is, and moves it.
+test('the bar slider follows the playback position and moves it', async ({ page }) => {
+  await openApp(page, 'Drums.gp5');
+  const slider = page.getByRole('slider', { name: 'Bar', exact: true });
+  await expect(slider).toHaveValue('1');
+  await expect(slider).toHaveAttribute('max', '17');
+  await expect(page.getByTestId('loop-mark')).toHaveCount(0);
+
+  await slider.fill('9');
+  await expect(barText(page)).toHaveText('Bar 9 / 17');
+  await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '9');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Bar 9 of 17');
+
+  // With the slider in focus an arrow key moves it one bar, once: the page's own arrow shortcut leaves it alone.
+  await page.keyboard.press('ArrowRight');
+  await expect(barText(page)).toHaveText('Bar 10 / 17');
+
+  // A move made elsewhere reaches the slider.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('ArrowLeft');
+  await expect(barText(page)).toHaveText('Bar 9 / 17');
+  await expect(slider).toHaveValue('9');
+});
+
+// UI task: with the loop on, the slider marks the looped bars, and playback, so the thumb too, stays inside them.
+test('the bar slider marks the looped bars and stays inside them', async ({ page }) => {
+  await openApp(page, 'Drums.gp5');
+  await setNumber(page, 'loop-from', 3);
+  await setNumber(page, 'loop-to', 6);
+  await page.getByTestId('loop').click();
+  const slider = page.getByTestId('bar-slider');
+  await expect(slider).toHaveValue('3');
+
+  // The mark runs from where the thumb rests on bar 3 to where it rests on bar 6, of 17 bars.
+  const track = (await slider.boundingBox())!;
+  const mark = (await page.getByTestId('loop-mark').boundingBox())!;
+  const thumb = 14;
+  const restAt = (bar: number) => track.x + ((track.width - thumb) * (bar - 1)) / 16;
+  expect(Math.abs(mark.x - restAt(3))).toBeLessThanOrEqual(2);
+  expect(Math.abs(mark.x + mark.width - (restAt(6) + thumb))).toBeLessThanOrEqual(2);
+
+  await slider.fill('12');
+  await expect(barText(page)).toHaveText('Bar 6 / 17');
+  await expect(slider).toHaveValue('6');
+  await slider.fill('1');
+  await expect(barText(page)).toHaveText('Bar 3 / 17');
+  await expect(slider).toHaveValue('3');
+
+  await page.getByTestId('loop').click();
+  await expect(page.getByTestId('loop-mark')).toHaveCount(0);
+});
+
+// UI task: Play is the one filled button, the next thing to press. A switch that is on takes the accent as its
+// outline and words, so four switches on do not make five filled buttons.
+test('Play stays the only filled button when the switches are on', async ({ page }) => {
+  await openApp(page, 'guitar-and-drums.gp');
+  const accent = 'rgb(255, 176, 32)';
+  const switches = ['loop', 'metronome', 'count-in', 'mute-drums'];
+  for (const testId of switches) {
+    await page.getByTestId(testId).click();
+    await expect(page.getByTestId(testId)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId(testId)).toHaveCSS('border-top-color', accent);
+    await expect(page.getByTestId(testId)).toHaveCSS('color', accent);
+  }
+  const filled = () =>
+    page.locator('.button').evaluateAll(
+      (buttons, fill) =>
+        buttons
+          .filter((button) => button.getBoundingClientRect().width > 0 && getComputedStyle(button).backgroundColor === fill)
+          .map((button) => button.textContent!.trim()),
+      accent,
+    );
+  // A colour change takes a moment to finish.
+  await expect.poll(filled).toEqual(['Play']);
+});
+
+// UI task: the bar shows what applies to the open file. Drums alone have no band to turn down, and a file with
+// no drums has none to mute, turn down or pick a kit sound for.
+test('the controls for a part the open file does not have are left out', async ({ page }) => {
+  await openApp(page, 'Drums.gp5');
+  await expect(page.getByTestId('drums-volume')).toBeVisible();
+  await expect(page.getByTestId('band-volume')).toBeHidden();
+
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  await expect(page.getByTestId('band-volume')).toBeVisible();
+  await expect(page.getByTestId('mute-drums')).toBeVisible();
+
+  const piano = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>`;
+  await page.getByTestId('file-input').setInputFiles({ name: 'piano.musicxml', mimeType: 'application/xml', buffer: Buffer.from(piano) });
+  await expect(page.getByTestId('file-name')).toHaveText('piano.musicxml');
+  await expect(page.getByTestId('band-volume')).toBeVisible();
+  for (const testId of ['mute-drums', 'drums-volume', 'kit-sound']) await expect(page.getByTestId(testId), testId).toBeHidden();
 });

@@ -60,3 +60,26 @@ test('the About page closes back to the player', async ({ page }) => {
   await expect(page.getByTestId('about')).toHaveCount(0);
   await expect(page.getByTestId('file-input')).toBeAttached();
 });
+
+// UI task: the keys the player answers to are written down where a visitor looks for help, and Escape, one of
+// them, closes the page.
+test('the About page lists the keyboard shortcuts and closes on Escape', async ({ page }) => {
+  await page.goto('/#about');
+  const shortcuts = page.getByTestId('shortcuts');
+  for (const [keys, what] of [
+    ['Space', 'Play or pause'],
+    ['←→', 'Go back or forward one bar'],
+    ['L', 'Turn the loop on or off'],
+    ['−+', 'Play slower or faster'],
+    ['Esc', 'Close this page'],
+  ]) {
+    const row = shortcuts.locator('div').filter({ hasText: what });
+    await expect(row.locator('dt'), what).toHaveText(keys);
+  }
+  // The page opens with the way back in focus, in view.
+  await expect(page.getByRole('link', { name: 'Back to the player' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('about')).toHaveCount(0);
+  await expect(page.getByTestId('file-input')).toBeAttached();
+});

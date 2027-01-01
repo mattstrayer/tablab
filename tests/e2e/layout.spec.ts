@@ -95,6 +95,42 @@ test('every transport control is on screen on a desktop', async ({ page }) => {
   await expect(page.getByTestId('more')).toBeHidden();
 });
 
+// UI task: the controls stand in groups that stay whole when the bar wraps. Loop keeps its two bars beside it,
+// the volumes stay together, and down to a window 900px wide the bar takes two rows.
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 900, height: 700 },
+]) {
+  test(`desktop window ${size.width}x${size.height}: Loop stands beside its bars and the bar takes two rows`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openWithBand(page);
+    const middle = async (testId: string) => {
+      const box = await boxOf(page.getByTestId(testId));
+      return box.y + box.height / 2;
+    };
+
+    const loop = await boxOf(page.getByTestId('loop'));
+    const from = await boxOf(page.getByTestId('loop-from'));
+    expect(from.x, 'From bar right of Loop').toBeGreaterThan(loop.x + loop.width);
+    // The word "From bar" and a group's gap are all that stand between them.
+    expect(from.x - (loop.x + loop.width), 'From bar beside Loop').toBeLessThan(100);
+    for (const testId of ['loop-from', 'loop-to']) expect(await middle(testId), testId).toBeCloseTo(await middle('loop'), 0);
+    for (const testId of ['drums-volume', 'band-volume']) expect(await middle(testId), testId).toBeCloseTo(await middle('mute-drums'), 0);
+
+    const rows = new Set<number>();
+    for (const testId of ['play-button', 'speed-slider', 'loop', 'metronome', 'count-in', 'mute-drums', 'band-volume']) {
+      rows.add(Math.round(await middle(testId)));
+    }
+    expect(rows.size, 'rows of the bar').toBeLessThanOrEqual(2);
+    const bar = await boxOf(page.getByTestId('bar-slider'));
+    const transport = await boxOf(page.getByTestId('transport'));
+    // The bar slider lies along the bar's top edge and is no row of its own.
+    expect(Math.abs(bar.y + bar.height / 2 - transport.y)).toBeLessThanOrEqual(1);
+    expect(bar.width).toBeGreaterThan(size.width * 0.9);
+  });
+}
+
 // Small-screen task: WebKit on a Mac drew the desktop's selects 23px tall, as it ignores min-height on a styled
 // select; they are to be at least the 36px the stylesheet names for every control.
 test('the track and kit sound selects are at least 36px tall on a desktop', async ({ page }) => {

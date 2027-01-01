@@ -114,6 +114,44 @@ test('portrait: More opens the count-in, loop bars and volumes without moving th
   await expect(page.getByTestId('count-in')).toBeHidden();
 });
 
+// UI task: the open sheet closes the way a visitor expects, by a tap outside it or by Escape, which hands the
+// keyboard back to More.
+test('portrait: a tap above the More sheet closes it, and so does Escape', async ({ page }) => {
+  await openPhone(page);
+  const more = page.getByTestId('more');
+  await more.tap();
+  await expect(page.getByTestId('count-in')).toBeVisible();
+
+  // The top bar is above the sheet whatever the sheet's height.
+  const topbar = await boxOf(page.locator('.topbar'));
+  await page.touchscreen.tap(topbar.x + topbar.width / 2, topbar.y + topbar.height / 2);
+  await expect(page.getByTestId('count-in')).toBeHidden();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+
+  await more.tap();
+  await expect(page.getByTestId('count-in')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('count-in')).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
+// UI task: the top bar is one row on an upright phone also when the track's name is long, and the file's name
+// keeps room for its first letters.
+test('portrait: the top bar stays one row beside a long track name, with the file name still readable', async ({ page }) => {
+  await openPhone(page);
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/Percussion.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('Percussion.gp');
+  await expect(page.getByTestId('track-picker')).toBeVisible();
+
+  const boxes = await Promise.all(
+    [page.getByRole('heading', { name: 'Kitlight' }), page.getByRole('button', { name: 'Open tab file', exact: true }), page.getByTestId('file-name'), page.getByTestId('track-picker')].map(boxOf),
+  );
+  expect(rowCount(boxes), 'top bar rows').toBe(1);
+  for (const box of boxes) expect(box.x + box.width).toBeLessThanOrEqual(393);
+  expect(boxes[2].width, 'file name').toBeGreaterThanOrEqual(64);
+  expect(await pageScrolls(page)).toBe(false);
+});
+
 // Kit sound request: the player picks a kit sound; on a phone the pick is in the More sheet, thumb-sized.
 test('portrait: the kit sound is picked in the More sheet', async ({ page }) => {
   await openPhone(page);
@@ -315,12 +353,13 @@ for (const size of [
       expect(box.y + box.height, 'inside the top bar').toBeLessThanOrEqual(topbar.y + topbar.height);
     }
     expect(rowCount(topBoxes), 'top bar rows').toBe(1);
-    const openLines = await open.evaluate((element) => {
+    // The button holds a sign beside its words, each a box of its own, so its lines are the rows those boxes take.
+    const openBoxes = await open.evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
-      return range.getClientRects().length;
+      return [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height }));
     });
-    expect(openLines, 'lines of Open tab file').toBe(1);
+    expect(rowCount(openBoxes), 'lines of Open tab file').toBe(1);
     const fileName = page.getByTestId('file-name');
     const fileNameWidths = await fileName.evaluate((element) => ({ shown: element.clientWidth, whole: element.scrollWidth }));
     expect(fileNameWidths.shown, 'file name shown').toBeGreaterThanOrEqual(fileNameWidths.whole / 2);

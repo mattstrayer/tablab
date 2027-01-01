@@ -15,7 +15,8 @@ function onPick(event: Event): void {
 </script>
 
 <template>
-  <label class="kit-sound-picker">
+  <!-- Before a file is open the control waits in place; a file with no drums has no kit to pick a sound for. -->
+  <label v-show="player.hasDrums.value || practice.barCount.value === 0" class="kit-sound-picker">
     <span>Kit sound</span>
     <select
       data-testid="kit-sound"

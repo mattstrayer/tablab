@@ -9,6 +9,7 @@ import DrumKit from './kit/DrumKit.vue';
 import KitSoundPicker from './KitSoundPicker.vue';
 import DrumTab from './tab/DrumTab.vue';
 import TransportBar from './TransportBar.vue';
+import UiIcon from './UiIcon.vue';
 
 const host = ref<HTMLElement | null>(null);
 const viewport = ref<HTMLElement | null>(null);
@@ -61,6 +62,9 @@ function onDragLeave(event: DragEvent): void {
   if (!entered || !(event.currentTarget as Node).contains(entered)) dragging.value = false;
 }
 
+// Until the first notation is drawn its box is an empty page, so it says what it is waiting for.
+const loadingNotation = computed(() => practice.barCount.value === 0 && !player.message.value);
+
 // The lines of the drum tab that stand for pieces of the kit; style.css gives the tab room for them.
 const tabKitLines = computed(() => player.drumTab.value?.lines.filter((line) => !line.id.startsWith('other:')).length ?? 0);
 
@@ -86,8 +90,21 @@ function onTrackChange(event: Event): void {
     @drop.prevent="onDrop"
   >
     <header class="topbar">
-      <h1 class="brand">Kitlight</h1>
-      <button type="button" class="button" @click="fileInput?.click()">Open tab file</button>
+      <h1 class="brand">
+        <svg class="brand-mark" viewBox="6 12 52 40" aria-hidden="true" focusable="false">
+          <path class="brand-shell" d="M12 33v9a20 8 0 0 0 40 0v-9" />
+          <ellipse class="brand-head" cx="32" cy="33" rx="20" ry="8" />
+          <ellipse class="brand-light" cx="18" cy="20" rx="10" ry="3.5" />
+          <ellipse class="brand-light dim" cx="46" cy="20" rx="10" ry="3.5" />
+          <ellipse class="brand-light" cx="32" cy="27" rx="7" ry="2.6" />
+        </svg>
+        Kitlight
+      </h1>
+      <!-- A narrow top bar shows the first word alone, which leaves the file's name more of the row. -->
+      <button type="button" class="button open-button" aria-label="Open tab file" @click="fileInput?.click()">
+        <UiIcon name="open" />
+        <span>Open<span class="open-rest"> tab file</span></span>
+      </button>
       <input
         ref="fileInput"
         class="visually-hidden"
@@ -98,7 +115,7 @@ function onTrackChange(event: Event): void {
         aria-label="Open a tab file from this device"
         @change="onPick"
       />
-      <span class="file-name" data-testid="file-name">{{ player.fileName.value }}</span>
+      <span class="file-name" data-testid="file-name" :title="player.fileName.value">{{ player.fileName.value }}</span>
       <label v-if="player.tracks.value.length > 1" class="track-picker">
         <span>Track</span>
         <select
@@ -115,9 +132,19 @@ function onTrackChange(event: Event): void {
       <a class="button about-link" href="#about">About</a>
     </header>
 
-    <p v-if="player.message.value" class="message" role="alert" data-testid="message">
-      {{ player.message.value }}
-    </p>
+    <div v-if="player.message.value" class="message">
+      <p role="alert" data-testid="message">{{ player.message.value }}</p>
+      <button
+        type="button"
+        class="button message-dismiss"
+        data-testid="dismiss-message"
+        aria-label="Dismiss"
+        title="Dismiss"
+        @click="player.message.value = null"
+      >
+        <UiIcon name="close" />
+      </button>
+    </div>
 
     <main
       class="stage"
@@ -139,7 +166,11 @@ function onTrackChange(event: Event): void {
         :playing="player.playing.value"
         @move-to-bar="player.moveToBar"
       />
-      <div v-if="dragging" class="drop-overlay" aria-hidden="true">Drop a tab file to open it</div>
+      <p v-if="loadingNotation" class="stage-note" data-testid="loading-notation">Loading the notation…</p>
+      <div v-if="dragging" class="drop-overlay" aria-hidden="true">
+        <UiIcon name="open" />
+        Drop a tab file to open it
+      </div>
     </main>
 
     <DrumKit

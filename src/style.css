@@ -2,14 +2,25 @@
   color-scheme: dark;
   --bg: #14161a;
   --panel: #1d2026;
+  /* What a control is filled with on a panel, and under the pointer. */
+  --raised: #272a31;
+  --raised-hover: #343842;
+  /* A hairline between two surfaces. It is decoration: nothing is told apart by it alone. */
+  --line: #2d313a;
   --text: #eef0f3;
   --muted: #b4bac4;
   --accent: #ffb020;
+  --accent-hover: #ffc353;
+  /* A control that is switched on: the accent reads on it at 5.6:1. */
+  --accent-tint: #46391f;
   --on-accent: #1a1300;
   --danger-bg: #4a1d1d;
-  /* 5.3:1 against the panel, past the 3:1 a control's outline needs to be seen. */
-  --control-border: #8b93a3;
+  /* 4.2:1 against the panel and 3.7:1 against the message bar, past the 3:1 a control's outline needs to be seen. */
+  --control-border: #7a8293;
+  /* The empty part of a slider, 3.3:1 against the panel. */
+  --track: #6d7485;
   --focus: #8ab4ff;
+  --paper: #fbfaf7;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -45,9 +56,9 @@ body {
   height: 100%;
   /* The kit's height as a share of the window; shorter windows give it less. A drum tab with more
      lines than fit beside a kit that tall takes some of it, so every line of the kit's pieces shows
-     in rows of the tab's least height, 12px. 269px is what the bars, paddings and the tab's header
-     take, 56 + 93 + 52 + 24 + 36, and 8 more for the last line's letters, which are taller than its row. */
-  --kit-height: clamp(24vh, calc(100vh - 269px - var(--tab-kit-lines, 0) * 12px), 40vh);
+     in rows of the tab's least height, 12px. 279px is what the bars, paddings and the tab's header
+     take, 56 + 103 + 52 + 24 + 36, and 8 more for the last line's letters, which are taller than its row. */
+  --kit-height: clamp(24vh, calc(100vh - 279px - var(--tab-kit-lines, 0) * 12px), 40vh);
 }
 
 .topbar,
@@ -55,24 +66,59 @@ body {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
   background: var(--panel);
 }
 
+.topbar {
+  gap: 12px;
+  padding: 10px 16px;
+  box-shadow: 0 1px 0 var(--line);
+}
+
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 1.1rem;
   color: var(--accent);
 }
 
+/* The drum and its three lights, as on the site's icon. */
+.brand-mark {
+  flex: none;
+  width: 28px;
+  height: 22px;
+}
+
+.brand-shell,
+.brand-head {
+  fill: none;
+  stroke: var(--control-border);
+  stroke-width: 2;
+}
+
+.brand-head {
+  fill: var(--raised);
+}
+
+.brand-light {
+  fill: var(--accent);
+}
+
+.brand-light.dim {
+  opacity: 0.6;
+}
+
+/* The open file's name is what the page is showing, so it reads as text, not as a note. It keeps room for
+   its first letters when the row is full; the track's name is cut short before it is. */
 .file-name {
   flex: 1;
-  min-width: 0;
+  min-width: 4.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--muted);
+  font-weight: 500;
 }
 
 .track-picker,
@@ -83,14 +129,33 @@ body {
   color: var(--muted);
 }
 
-/* In a narrow top bar the kit sound gives way before the buttons are pushed off the screen. */
+/* In a narrow top bar the pickers give way before the buttons are pushed off the screen. */
+.track-picker,
+.track-picker select,
 .kit-sound-picker,
 .kit-sound-picker select {
   min-width: 0;
 }
 
+.track-picker span,
 .kit-sound-picker span {
   white-space: nowrap;
+}
+
+/* A top bar narrower than a laptop's has no room for the button's last words or the word Track; each control
+   keeps them as its name. */
+@media (max-width: 900px) {
+  .open-rest {
+    display: none;
+  }
+
+  .topbar .track-picker span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* A top bar this narrow, such as a small phone held sideways, has no room for the words; the control keeps them as its name. */
@@ -111,14 +176,48 @@ input[type='number'],
   padding: 0 14px;
   border: 1px solid var(--control-border);
   border-radius: 8px;
-  background: transparent;
+  background-color: var(--raised);
   color: var(--text);
   font: inherit;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
 }
 
-/* WebKit on a Mac draws a select at its own height whatever min-height says, and follows height. */
+/* Buttons, and the links drawn as buttons such as About, hold their sign and their words on one centred line. */
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.icon {
+  flex: none;
+}
+
+/* The arrow is drawn here so a select looks the same in every browser. WebKit on a Mac draws a select at its
+   own height whatever min-height says, and follows height. */
 select {
+  appearance: none;
   height: 36px;
+  padding: 0 32px 0 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23b4bac4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+option {
+  background-color: var(--panel);
+  color: var(--text);
 }
 
 input[type='number'] {
@@ -126,17 +225,67 @@ input[type='number'] {
   padding: 0 8px;
 }
 
+/* A slider is drawn the same in every browser: a thin track, filled in the accent up to a round thumb.
+   --at is the thumb's place from 0 to 1, set beside each slider's value. */
 input[type='range'] {
-  accent-color: var(--accent);
+  --thumb: 16px;
+  --groove: 4px;
+  appearance: none;
+  height: 24px;
   min-height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
-.button.primary {
+input[type='range']::-webkit-slider-runnable-track {
+  height: var(--groove);
+  border-radius: 999px;
+  /* The thumb's centre stays half a thumb inside either end of the track. */
+  --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at, 0));
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--track) var(--filled));
+}
+
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((var(--groove) - var(--thumb)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+input[type='range']::-moz-range-track {
+  height: var(--groove);
+  border-radius: 999px;
+  background: var(--track);
+}
+
+input[type='range']::-moz-range-progress {
+  height: var(--groove);
+  border-radius: 999px;
   background: var(--accent);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* Play is the one filled button: it is what a visitor presses next. */
+.button.primary {
+  background-color: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-  min-width: 84px;
+  /* Wide enough for Pause, so the controls beside it stay put when the word changes. */
+  min-width: 104px;
 }
 
 /* The About link is in the top bar, except where the top bar is full, as on a phone, and the More sheet holds it. */
@@ -152,15 +301,6 @@ input[type='range'] {
   display: inline-flex;
 }
 
-/* Links styled as buttons, such as About and Back to the player, centre their text as a button's does. */
-a.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  color: var(--text);
-}
-
 .button.step {
   min-width: 36px;
   padding: 0 10px;
@@ -168,16 +308,55 @@ a.button {
   line-height: 1;
 }
 
-.button[aria-pressed='true'] {
-  background: var(--accent);
+/* A switch carries a small lamp in its corner, dark while it is off. Switched on, the lamp lights and the button
+   takes the accent as its outline and words on a tint of it, which leaves Play the only filled button. */
+.button.toggle::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5a6170;
+  transition:
+    background-color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.button.toggle[aria-pressed='true'] {
+  background-color: var(--accent-tint);
   border-color: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+  color: var(--accent);
+}
+
+.button.toggle[aria-pressed='true']::after {
+  background: var(--accent);
+  box-shadow: 0 0 6px 1px rgba(255, 176, 32, 0.75);
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled),
+  select:hover:not(:disabled),
+  input[type='number']:hover:not(:disabled) {
+    background-color: var(--raised-hover);
+  }
+
+  .button.primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .button.toggle[aria-pressed='true']:hover:not(:disabled) {
+    background-color: #574726;
+  }
 }
 
 .button:disabled,
+select:disabled,
 input:disabled {
   opacity: 0.55;
+  cursor: default;
 }
 
 :focus-visible {
@@ -187,9 +366,27 @@ input:disabled {
 
 .message {
   flex: none;
-  margin: 0;
-  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
   background: var(--danger-bg);
+}
+
+.message p {
+  flex: 1;
+  margin: 0;
+  padding: 7px 0;
+}
+
+/* Small and unframed, so a one-line message is no taller than its words need and the notation keeps its room. */
+.message-dismiss {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background-color: transparent;
 }
 
 .stage {
@@ -210,7 +407,7 @@ input:disabled {
   height: 100%;
   overflow: auto;
   border-radius: 8px;
-  background: #fbfaf7;
+  background: var(--paper);
   color: #111;
 }
 
@@ -218,34 +415,65 @@ input:disabled {
   position: relative;
 }
 
-.drop-overlay {
+/* Written on the empty page until the first notation is drawn on it. */
+.stage-note {
   position: absolute;
   inset: 12px 16px;
   display: grid;
   place-items: center;
-  border: 3px dashed var(--accent);
+  margin: 0;
+  color: #5b616b;
+  pointer-events: none;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 12px 16px;
+  /* Above the notation, where alphaTab draws its playback cursor at z-index 1000. */
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed var(--accent);
   border-radius: 8px;
-  background: rgba(20, 22, 26, 0.85);
+  background: rgba(20, 22, 26, 0.88);
+  color: var(--accent);
   font-size: 1.2rem;
 }
 
-/* The controls: on a desktop both blocks flow into the one wrapping bar. */
+.drop-overlay .icon {
+  width: 26px;
+  height: 26px;
+}
+
+/* The controls. In the bar both blocks flow into wrapping rows, each group of controls kept whole. */
 .transport {
-  flex-wrap: wrap;
   position: relative;
-  gap: 8px 16px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  /* The top leaves room under the bar slider's thumb, which hangs over the bar's edge. */
+  padding: 12px 16px 10px;
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 .transport-main,
-.transport-more,
-.group.speed {
+.transport-more {
   display: contents;
 }
 
-.group.speed {
+.group {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.group-label {
+  color: var(--muted);
+}
+
+.mix {
+  gap: 8px 14px;
 }
 
 .speed-slider {
@@ -255,6 +483,18 @@ input:disabled {
 .speed-value {
   min-width: 3.2rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* In a window narrower than a laptop's, the first row holds Loop and its bars only without the word Speed
+   and with a shorter slider; the controls then take two rows, not three. */
+@media (max-width: 980px) {
+  .speed .group-label {
+    display: none;
+  }
+
+  .speed-slider {
+    width: 6.25rem;
+  }
 }
 
 .more-button,
@@ -267,6 +507,10 @@ input:disabled {
   flex-direction: column;
   min-width: 6.5rem;
   line-height: 1.25;
+}
+
+.readout.waiting {
+  visibility: hidden;
 }
 
 .clock,
@@ -290,10 +534,112 @@ input:disabled {
   width: 6.5rem;
 }
 
+/* The bar slider lies along the bar's top edge, half over the kit, so it takes no row from the controls.
+   It is above the More sheet, which ends at the same edge. */
+.scrub,
+.scrub input {
+  --thumb: 14px;
+}
+
+.scrub {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  z-index: 1011;
+  height: 16px;
+  transform: translateY(-50%);
+}
+
+.scrub input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The looped bars, marked from where the thumb rests on the first to where it rests on the last. */
+.scrub-loop {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - var(--thumb)) * var(--from));
+  width: calc((100% - var(--thumb)) * (var(--to) - var(--from)) + var(--thumb));
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: rgba(255, 176, 32, 0.4);
+  pointer-events: none;
+}
+
+/* While the sound loads, or when it has failed, a note over the kit's corner says why Play is off. Once the
+   sound is ready the note has nothing to say, so only a screen reader hears it. */
 .sound-status {
-  order: 10;
-  margin-left: auto;
+  position: absolute;
+  left: 16px;
+  bottom: calc(100% + 14px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 4px 12px rgba(0, 0, 0, 0.4);
   color: var(--muted);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.sound-status:not([data-state='ready'], [data-state='failed'])::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--control-border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: turn 900ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sound-status[data-state='failed'] {
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--text);
+}
+
+/* Kept inside the first row of controls, so it is not counted as a row of its own. */
+.sound-status[data-state='ready'] {
+  top: 14px;
+  bottom: auto;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  select,
+  input[type='number'],
+  .button.toggle::after {
+    transition: none;
+  }
+
+  .sound-status::before {
+    animation: none;
+  }
 }
 
 /* Windows too short for the full kit, such as a phone held sideways, give the kit and the controls less room. */
@@ -302,22 +648,57 @@ input:disabled {
     --kit-height: 22vh;
   }
 
-  /* The minus and plus buttons stay; the slider's width is what would push the controls onto a third row. */
-  .speed-slider {
+  /* The minus and plus buttons stay; the slider, the word before it and Play's sign are what would push the
+     controls onto a third row. */
+  .speed-slider,
+  .group-label,
+  .play .icon {
     display: none;
   }
 
-  .topbar,
-  .transport {
+  /* Without the slider the speed stands between its two buttons. */
+  .speed .slower {
+    order: 1;
+  }
+
+  .speed .speed-value {
+    order: 2;
+    text-align: center;
+  }
+
+  .speed .faster {
+    order: 3;
+  }
+
+  .button.primary {
+    min-width: 84px;
+  }
+
+  .topbar {
     padding: 6px 12px;
   }
 
   .transport {
     gap: 6px 12px;
+    padding: 10px 12px 6px;
+  }
+
+  .scrub {
+    left: 12px;
+    right: 12px;
+  }
+
+  .sound-status {
+    left: 12px;
   }
 
   .stage {
     padding: 6px 12px;
+  }
+
+  .stage-note,
+  .drop-overlay {
+    inset: 6px 12px;
   }
 
   .stage.with-tab {
@@ -328,7 +709,7 @@ input:disabled {
 /* Where the window has no room for every control, More opens the rest as a sheet over the notation, so the page
    does not change size. */
 .app[data-controls='sheet'] .more-button {
-  display: inline-block;
+  display: inline-flex;
 }
 
 .app[data-controls='sheet'] .transport-more {
@@ -339,22 +720,64 @@ input:disabled {
   bottom: 100%;
   /* The sheet reaches up over the notation, where alphaTab draws its playback cursor at z-index 1000. */
   z-index: 1010;
-  border-top: 1px solid var(--control-border);
+  border-radius: 14px 14px 0 0;
   background: var(--panel);
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -12px 28px rgba(0, 0, 0, 0.5);
 }
 
-/* A short window, such as a small phone held sideways, lays the sheet out as the desktop transport. */
+/* Behind the open sheet, everything above the bar is dimmed, and a tap there closes the sheet. */
+.sheet-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  z-index: 1005;
+  height: 100vh;
+  background: rgba(8, 9, 12, 0.55);
+}
+
+/* A short window, such as a small phone held sideways, lays the sheet out as the desktop transport. The bottom
+   leaves room over the bar slider, which lies along the sheet's lower edge. */
 .app[data-controls='sheet'] .transport-more.open {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  padding: 6px 12px;
+  padding: 10px 12px 16px;
 }
 
-/* The loop bars and buttons fill the first row; the two volumes start the next together, and the kit sound and
-   About, which the top bar gave up, follow them. Without the sheet, the block is display: contents and its
+/* In such a window the first row holds Play, the clock, the speed, Click, Loop and More at 568px wide only with
+   closer buttons and less room inside them. */
+.app[data-layout='desktop'][data-controls='sheet'] .transport {
+  column-gap: 8px;
+}
+
+.app[data-layout='desktop'][data-controls='sheet'] .transport .button:not(.step) {
+  padding: 0 10px;
+}
+
+.app[data-layout='desktop'][data-controls='sheet'] .button.primary {
+  min-width: 66px;
+}
+
+.app[data-layout='desktop'][data-controls='sheet'] .readout {
+  min-width: 0;
+}
+
+.app[data-layout='desktop'][data-controls='sheet'] .speed-value {
+  min-width: 2.9rem;
+}
+
+/* The loop bars and buttons fill the sheet's first row; the two volumes start the next together, and the kit
+   sound and About, which the top bar gave up, follow them. The volumes' group is undone so that they and the
+   drum mute take their rows as single controls. Without the sheet, the block is display: contents and its
    items, the break included, would join the bar's. */
+.app[data-layout='desktop'][data-controls='sheet'] .mix {
+  display: contents;
+}
+
 .app[data-layout='desktop'][data-controls='sheet'] .transport-more::before {
   content: '';
   order: 1;
@@ -376,25 +799,22 @@ input:disabled {
 }
 
 .app[data-layout='phone'] .topbar {
-  flex-wrap: wrap;
   gap: 8px;
   padding: 8px;
 }
 
-.app[data-layout='phone'] .brand {
-  margin-right: auto;
-}
-
-.app[data-layout='phone'] .file-name {
-  order: 3;
-}
-
-.app[data-layout='phone'] .track-picker {
-  order: 4;
+/* The row has no room for the button's sign. */
+.app[data-layout='phone'] .open-button .icon {
+  display: none;
 }
 
 .app[data-layout='phone'] .stage {
   padding: 8px;
+}
+
+.app[data-layout='phone'] .stage-note,
+.app[data-layout='phone'] .drop-overlay {
+  inset: 8px;
 }
 
 .app[data-layout='phone'] .score-viewport {
@@ -423,14 +843,36 @@ input:disabled {
   padding: 0 10px;
 }
 
-/* min-height alone does not reach WebKit's select; see select above. */
+/* min-height alone does not reach WebKit's select; see select above. The right side keeps room for the arrow. */
 .app[data-layout='phone'] select {
   height: 48px;
+  padding-right: 30px;
 }
 
+/* The top of the bar leaves room under the bar slider, which is thumb-sized here and hangs over the edge. */
 .app[data-layout='phone'] .transport {
   display: block;
-  padding: 8px;
+  padding: 20px 8px 8px;
+}
+
+.app[data-layout='phone'] .scrub,
+.app[data-layout='phone'] .scrub input {
+  --thumb: 22px;
+}
+
+.app[data-layout='phone'] .scrub {
+  left: 12px;
+  right: 12px;
+  height: 28px;
+}
+
+.app[data-layout='phone'] .scrub input {
+  --groove: 5px;
+}
+
+.app[data-layout='phone'] .sound-status {
+  left: 8px;
+  bottom: calc(100% + 18px);
 }
 
 .app[data-layout='phone'] .transport-main {
@@ -441,11 +883,16 @@ input:disabled {
   gap: 6px;
 }
 
-.app[data-layout='phone'] .group.speed {
+.app[data-layout='phone'] .group.speed,
+.app[data-layout='phone'] .looping,
+.app[data-layout='phone'] .loop-bars,
+.app[data-layout='phone'] .mix {
   display: contents;
 }
 
-.app[data-layout='phone'] .speed-slider {
+.app[data-layout='phone'] .speed-slider,
+.app[data-layout='phone'] .group-label,
+.app[data-layout='phone'] .play .icon {
   display: none;
 }
 
@@ -483,13 +930,14 @@ input:disabled {
   /* Wide enough for the clock and the bar, so it wraps to the row of More instead of being squeezed out of the first row. */
   flex: 1 1 11rem;
   flex-direction: row;
+  align-items: baseline;
   justify-content: center;
   gap: 10px;
   min-width: 11rem;
 }
 
 .app[data-layout='phone'] .tab-toggle {
-  display: inline-block;
+  display: inline-flex;
   order: 8;
 }
 
@@ -497,24 +945,21 @@ input:disabled {
   order: 9;
 }
 
-.app[data-layout='phone'] .sound-status {
-  order: 10;
-  flex: 1 1 100%;
-  margin: 0;
-  font-size: 0.85rem;
-  text-align: center;
-}
-
 .app[data-layout='phone'] .transport-more.open {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  padding: 12px;
+  padding: 16px 12px 22px;
+}
+
+.app[data-layout='phone'] .slider-field,
+.app[data-layout='phone'] .kit-sound-picker,
+.app[data-layout='phone'] .about-link-more {
+  grid-column: 1 / -1;
 }
 
 .app[data-layout='phone'] .slider-field,
 .app[data-layout='phone'] .kit-sound-picker {
-  grid-column: 1 / -1;
   justify-content: space-between;
 }
 
@@ -523,6 +968,8 @@ input:disabled {
 }
 
 .app[data-layout='phone'] .slider-field input[type='range'] {
+  --thumb: 22px;
+  --groove: 5px;
   width: 60%;
   min-height: 44px;
 }
