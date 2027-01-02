@@ -22,9 +22,9 @@ export async function installAudioMeter(page: Page): Promise<void> {
     const addModule = AudioWorklet.prototype.addModule;
     const processorSource = `
       class Meter extends AudioWorkletProcessor {
-        constructor() {
+        constructor(options) {
           super();
-          this.generation = 0;
+          this.generation = options.processorOptions.generation;
           this.peak = 0;
           this.port.onmessage = ({ data }) => {
             if (data.reset !== undefined) {
@@ -77,7 +77,9 @@ export async function installAudioMeter(page: Page): Promise<void> {
       if (target instanceof AudioDestinationNode) {
         let meter = meters.get(this.context);
         if (!meter && ready.has(this.context)) {
-          meter = new AudioWorkletNode(this.context, 'kitlight-meter');
+          // Started in the current generation: WebKit connects the player only once its context runs, which can be
+          // after a reset, and a meter still in the one before would have every report it sends ignored.
+          meter = new AudioWorkletNode(this.context, 'kitlight-meter', { processorOptions: { generation } });
           meter.port.onmessage = ({ data }: MessageEvent) => {
             if (data.pong !== undefined) waiting.get(data.pong)?.();
             else if (data.generation === generation) loudest = Math.max(loudest, data.peak);
