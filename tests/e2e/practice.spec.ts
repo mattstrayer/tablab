@@ -295,12 +295,15 @@ test('the metronome is heard when it is on and silent when it is off, with the d
   expect(await peak(page)()).toBeLessThan(0.0001);
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'false');
+  // Play goes on from here, which on a busy machine can be past 3 s into the song.
+  const pausedAt = await positionMs(page)();
 
   await page.getByTestId('metronome').click();
   await expect(page.getByTestId('metronome')).toHaveAttribute('aria-pressed', 'true');
   await resetPeak(page);
   await page.getByTestId('play-button').click();
-  await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(3000);
+  // 1.5 s of the demo groove at 92 BPM holds at least two clicks.
+  await expect.poll(positionMs(page), { timeout: 20_000 }).toBeGreaterThan(pausedAt + 1500);
   expect(await peak(page)()).toBeGreaterThan(0.01);
 });
 
