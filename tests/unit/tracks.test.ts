@@ -23,7 +23,7 @@ describe('choosing the drum track', () => {
     const score = loadFixture('drum-groove.musicxml');
 
     expect(defaultTrackIndex(score.tracks)).toBe(0);
-    expect(score.title).toBe('Kitlight MusicXML sample');
+    expect(score.title).toBe('Tablab MusicXML sample');
   });
 
   it('falls back to the first track when the file has no drums', () => {

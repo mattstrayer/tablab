@@ -210,7 +210,7 @@ describe('the MusicXML sample drum-groove.musicxml', () => {
 // Asked for: full coverage of what a notation file can name. A Guitar Pro file can call the elements
 // of its kit by other names than alphaTab's default kit does; its articulations are then none of the
 // 95 above, and each lights by the key it plays and the stroke its notation marks.
-describe('the articulations of the Kitlight own names kit sample', () => {
+describe('the articulations of the Tablab own names kit sample', () => {
   const track = loadFixture('own-names-kit.gp').tracks[0];
   const lightOf = (name: string): KitLight => lightOfArticulation(track.percussionArticulations.find((articulation) => articulation.name === name)!);
 

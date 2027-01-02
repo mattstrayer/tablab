@@ -96,7 +96,7 @@ function sideDrawn(key: number): Side {
 // General MIDI's Ride Cymbal 1, Ride Bell and Ride Cymbal 2.
 const RIDE_KEYS = [51, 53, 59];
 
-// General MIDI's Acoustic Bass Drum and Bass Drum 1, which open Kitlight's big-kit sample in that order.
+// General MIDI's Acoustic Bass Drum and Bass Drum 1, which open Tablab's big-kit sample in that order.
 const KICK_KEYS = [35, 36];
 const bigKitMidi = midiFileOf(loadFixture('big-kit.gp'));
 const openingKicks = KICK_KEYS.map((key) => bigKitMidi.events.find(

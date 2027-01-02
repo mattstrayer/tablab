@@ -28,9 +28,11 @@ export const DEFAULT_SETTINGS: Readonly<PracticeSettings> = {
   kitSound: DEFAULT_KIT_SOUND,
 };
 
-export const SETTINGS_STORAGE_KEY = 'kitlight.practice.v1';
+export const SETTINGS_STORAGE_KEY = 'tablab.practice.v1';
+/** The key settings were saved under before the app was renamed. It is read when nothing is saved under the new key. */
+const LEGACY_SETTINGS_STORAGE_KEY = 'kitlight.practice.v1';
 
-export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 const clampTo = (low: number, high: number, value: number): number => Math.min(high, Math.max(low, value));
 
@@ -73,7 +75,7 @@ export function sanitizeSettings(value: unknown): PracticeSettings {
 /** Storage can be missing or refuse access (private browsing, blocked cookies); settings then last only for the visit. */
 export function readSettings(storage: SettingsStorage | null): PracticeSettings {
   try {
-    const text = storage?.getItem(SETTINGS_STORAGE_KEY);
+    const text = storage?.getItem(SETTINGS_STORAGE_KEY) ?? storage?.getItem(LEGACY_SETTINGS_STORAGE_KEY);
     return sanitizeSettings(text ? JSON.parse(text) : null);
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -83,6 +85,8 @@ export function readSettings(storage: SettingsStorage | null): PracticeSettings 
 export function writeSettings(storage: SettingsStorage | null, settings: PracticeSettings): void {
   try {
     storage?.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    // The first save moves the settings to the new key, so the old one is not kept beside them.
+    storage?.removeItem(LEGACY_SETTINGS_STORAGE_KEY);
   } catch {
     // A full or blocked store only means the choices are not kept for the next visit.
   }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="4.0">
-  <work><work-title>Kitlight MusicXML chart sample</work-title></work>
+  <work><work-title>Tablab MusicXML chart sample</work-title></work>
   <part-list>
     <score-part id="P1">
       <part-name>Drums</part-name>

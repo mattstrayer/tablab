@@ -469,7 +469,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
     databases: 'databases' in indexedDB ? (await indexedDB.databases()).map((db) => db.name) : [],
   }));
   expect(stored.local).toEqual({
-    'kitlight.practice.v1': JSON.stringify({
+    'tablab.practice.v1': JSON.stringify({
       speedPercent: 75,
       countIn: true,
       metronome: true,
@@ -485,6 +485,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
 });
 
 test('applies the saved mix to the next file that is opened', async ({ page }) => {
+  // Saved before the rename, under the old key: a returning visitor's settings still apply.
   await page.addInitScript(() =>
     localStorage.setItem(
       'kitlight.practice.v1',

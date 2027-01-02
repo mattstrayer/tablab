@@ -170,7 +170,7 @@ describe('a crash tied over the bar line', () => {
 
 // Task goal: tab marks as the kit lights them. alphaTab's default kit plays all four Ride Cymbal 2 strokes on
 // key 59, so the tab reads the stroke from the notation, as the kit does.
-describe('the drum tab of the Kitlight Ride Cymbal 2 sample', () => {
+describe('the drum tab of the Tablab Ride Cymbal 2 sample', () => {
   const tab = tabOf(loadFixture('ride-cymbal-2-groove.gp'));
 
   // Asked for: full coverage of tab notation, so a choked cymbal is written # as drum tabs write it.
@@ -207,7 +207,7 @@ describe("the drum tab of alphaTab's Percussion.gp sample", () => {
 // Asked for: larger kits, with full coverage of tab notation. The big kit sample plays two kicks,
 // six toms, two crashes, splash, china, both rides, cowbell and tambourine, with every stroke the
 // kit tells apart, and a bar of hand percussion.
-describe('the drum tab of the Kitlight big kit sample', () => {
+describe('the drum tab of the Tablab big kit sample', () => {
   const tab = tabOf(loadFixture('big-kit.gp'));
   /** The lines of a bar that have a hit in it. */
   const played = (barIndex: number, slotTicks: number) => typed(tab, barIndex, slotTicks).filter((line) => /[^-]/.test(line.slice(line.lastIndexOf(' ') + 1)));
@@ -264,7 +264,7 @@ describe('the drum tab of the Kitlight big kit sample', () => {
 
 // Review finding: alphaTab reads the ride bell of a Guitar Pro 6 file as Ride Cymbal 2's bell, and the
 // tab gave a file with one ride two ride lines.
-describe('the drum tab of the Kitlight Guitar Pro 6 ride sample', () => {
+describe('the drum tab of the Tablab Guitar Pro 6 ride sample', () => {
   const tab = tabOf(loadFixture('ride-groove-gp6.gpx'));
 
   it('writes the ride on one line, its bell b', () => {
@@ -275,7 +275,7 @@ describe('the drum tab of the Kitlight Guitar Pro 6 ride sample', () => {
 });
 
 // Asked for: full coverage of tab notation. A drag and a roll are written d and r as drum tabs write them.
-describe('the drum tab of the Kitlight rudiments sample', () => {
+describe('the drum tab of the Tablab rudiments sample', () => {
   const tab = tabOf(loadFixture('rudiments.gp'));
 
   it('writes a plain hit o, a flam f, a drag d and a roll r', () => {
@@ -291,7 +291,7 @@ describe('the drum tab of the Kitlight rudiments sample', () => {
 
 // Task goal: the tab showed no accent on a rim shot, choke, half-open hi-hat, pedal, ghost note, flam, drag
 // or roll, and marked no grace note before a stroke other than a drum hit.
-describe('the drum tab of the Kitlight accents sample', () => {
+describe('the drum tab of the Tablab accents sample', () => {
   const tab = tabOf(loadFixture('accents.gp'));
 
   it('writes an accented half-open hi-hat, cross-stick, hi-hat pedal and ghost note in capitals, and > before an accented rim shot and choke', () => {
@@ -343,7 +343,7 @@ describe('an accented buzz roll', () => {
 
 // Asked for: full coverage of tab notation, and a review finding: cue notes, which are read but not
 // played, had tab lines and marks of their own.
-describe('the drum tab of the Kitlight MusicXML chart sample', () => {
+describe('the drum tab of the Tablab MusicXML chart sample', () => {
   const tab = tabOf(loadFixture('drum-chart.musicxml'));
 
   it('writes the buzz roll that ends bar 1 z', () => {

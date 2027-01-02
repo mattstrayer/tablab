@@ -81,7 +81,7 @@ const IDLE_SUSPEND_MS = 30_000;
  * The only module that talks to alphaTab. It draws the selected track, plays it with
  * alphaTab's synthesizer and reports state through `EngineEvents`.
  */
-export class KitlightEngine {
+export class TablabEngine {
   private _api!: AlphaTabApi;
   private _watchdog!: OutputWatchdog;
   private _idleAudio!: IdleAudio;

@@ -1,4 +1,4 @@
-// Regenerates the Guitar Pro sample files the tests open, from alphaTex written for Kitlight,
+// Regenerates the Guitar Pro sample files the tests open, from alphaTex written for Tablab,
 // so no fixture is a copyrighted song:
 //   demo-groove.gp       the app's demo groove (one drum track)
 //   guitar-and-drums.gp  a guitar track first and the drum track second
@@ -24,7 +24,7 @@ import { importer, exporter } from '@coderline/alphatab';
 import { DEMO_GROOVE_TEX } from '../src/demo/demoGroove.ts';
 
 const GUITAR_AND_DRUMS_TEX = `
-\\title "Kitlight guitar and drums sample"
+\\title "Tablab guitar and drums sample"
 \\tempo 100
 \\track ("Guitar" "gt")
 \\staff {score tabs}
@@ -41,7 +41,7 @@ const GUITAR_AND_DRUMS_TEX = `
 `;
 
 const SECTIONS_AND_TEMPO_TEX = `
-\\title "Kitlight sections and tempo sample"
+\\title "Tablab sections and tempo sample"
 \\tempo 92
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -59,7 +59,7 @@ const SECTIONS_AND_TEMPO_TEX = `
 
 // alphaTab's default kit plays Ride (edge) on key 51, the key of Ride (middle), the bow.
 const RIDE_GROOVE_TEX = `
-\\title "Kitlight ride sample"
+\\title "Tablab ride sample"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -74,7 +74,7 @@ const RIDE_GROOVE_TEX = `
 
 // alphaTab's default kit plays all four Ride Cymbal 2 articulations on key 59.
 const RIDE_CYMBAL_2_GROOVE_TEX = `
-\\title "Kitlight Ride Cymbal 2 sample"
+\\title "Tablab Ride Cymbal 2 sample"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -89,7 +89,7 @@ const RIDE_CYMBAL_2_GROOVE_TEX = `
 // The first track grooves in bar 1 and stops on a crash in bar 2, where the second plays a fill.
 // The second plays the snare on beat 4 of bar 1 and the kick on beat 1 of bar 2 with the first.
 const TWO_DRUM_TRACKS_TEX = `
-\\title "Kitlight two drum tracks sample"
+\\title "Tablab two drum tracks sample"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -109,8 +109,8 @@ const TWO_DRUM_TRACKS_TEX = `
 `;
 
 const REPEAT_GROOVE_TEX = `
-\\title "Kitlight repeat groove"
-\\subtitle "Written for Kitlight"
+\\title "Tablab repeat groove"
+\\subtitle "Written for Tablab"
 \\tempo 120
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -130,8 +130,8 @@ const REPEAT_GROOVE_TEX = `
 // tambourine; a roll down all six toms into splash and china; each crash and its choke; splash and
 // china and their chokes; sounds the kit has no piece for; both kicks and both crashes together.
 const BIG_KIT_TEX = `
-\\title "Kitlight big kit sample"
-\\subtitle "Written for Kitlight"
+\\title "Tablab big kit sample"
+\\subtitle "Written for Tablab"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -152,8 +152,8 @@ const BIG_KIT_TEX = `
 // Eighth notes in bar 1: closed, half-open and open hi-hat over a rim shot and a cross-stick, then the
 // ride's middle, bell, edge and choke. Bar 2: a crash and its choke, then a plain snare.
 const OWN_NAMES_KIT_TEX = `
-\\title "Kitlight own names kit sample"
-\\subtitle "Written for Kitlight"
+\\title "Tablab own names kit sample"
+\\subtitle "Written for Tablab"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -176,8 +176,8 @@ const OWN_NAMES = new Map([
 // Quarter notes: a plain hit, a flam (one grace note), a drag (two) and a roll; then a roll on the
 // crash for half the bar.
 const RUDIMENTS_TEX = `
-\\title "Kitlight rudiments sample"
-\\subtitle "Written for Kitlight"
+\\title "Tablab rudiments sample"
+\\subtitle "Written for Tablab"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -192,8 +192,8 @@ const RUDIMENTS_TEX = `
 // alphaTab's default kit plays both maracas on key 70, the bell tree on the ride bell's 53 and the
 // reverse cymbal on the first crash's 49.
 const SHARED_KEYS_TEX = `
-\\title "Kitlight shared keys sample"
-\\subtitle "Written for Kitlight"
+\\title "Tablab shared keys sample"
+\\subtitle "Written for Tablab"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -211,8 +211,8 @@ const SHARED_KEYS_TEX = `
 // bell. Bar 4: one grace note before a roll and before an accented rim shot, then an accented crash with
 // the kick.
 const ACCENTS_TEX = `
-\\title "Kitlight accents sample"
-\\subtitle "Written for Kitlight"
+\\title "Tablab accents sample"
+\\subtitle "Written for Tablab"
 \\tempo 100
 \\track ("Drums" "dr")
 \\instrument percussion
@@ -249,7 +249,7 @@ function gp6Score(title, bars) {
 <GPRevision>11686</GPRevision>
 <Score>
 <Title><![CDATA[${title}]]></Title>
-<SubTitle><![CDATA[Written for Kitlight]]></SubTitle>
+<SubTitle><![CDATA[Written for Tablab]]></SubTitle>
 </Score>
 <MasterTrack>
 <Tracks>0</Tracks>
@@ -331,4 +331,4 @@ write('rudiments.gp', RUDIMENTS_TEX);
 write('shared-keys.gp', SHARED_KEYS_TEX);
 write('accents.gp', ACCENTS_TEX);
 write('sections-and-tempo.gp', SECTIONS_AND_TEMPO_TEX);
-writeBytes('ride-groove-gp6.gpx', gpxContainer('score.gpif', Buffer.from(gp6Score('Kitlight Guitar Pro 6 ride sample', GP6_RIDE_GROOVE), 'utf8')));
+writeBytes('ride-groove-gp6.gpx', gpxContainer('score.gpif', Buffer.from(gp6Score('Tablab Guitar Pro 6 ride sample', GP6_RIDE_GROOVE), 'utf8')));

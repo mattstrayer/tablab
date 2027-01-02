@@ -110,7 +110,7 @@ describe('a track that is not percussion', () => {
 
 // Ride edge: alphaTab's default kit plays Ride (edge) on key 51, the key of Ride (middle), and the
 // kit still lights the edge for it, without changing what the player plays.
-describe('the ride of the Kitlight ride sample', () => {
+describe('the ride of the Tablab ride sample', () => {
   const score = loadFixture('ride-groove.gp');
   const file = midiFileOf(score);
   const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));
@@ -140,7 +140,7 @@ describe('the ride of the Kitlight ride sample', () => {
 // Big kit sounds: the recorded kits play key 59 on the left, where the kit draws a second ride, so a track whose
 // only ride is Ride Cymbal 2 plays and lights it as its one ride, on the right. The player moves it before it
 // generates the MIDI file it plays, as `playOneRideOnFirstRideKeys` does here.
-describe('the ride of the Kitlight Ride Cymbal 2 sample', () => {
+describe('the ride of the Tablab Ride Cymbal 2 sample', () => {
   const score = loadFixture('ride-cymbal-2-groove.gp');
   playOneRideOnFirstRideKeys(score);
   const file = midiFileOf(score);
@@ -167,7 +167,7 @@ describe('the ride of the Kitlight Ride Cymbal 2 sample', () => {
 // Review finding: alphaTab reads the ride bell of a Guitar Pro 6 file as Ride Cymbal 2's bell, on
 // Ride Cymbal 2's key 59, and the kit drew and lit a second ride for a file that has one.
 // Big kit sounds: the recorded kits play key 59 on the left, and the kit draws the one ride on the right.
-describe('the ride of the Kitlight Guitar Pro 6 ride sample', () => {
+describe('the ride of the Tablab Guitar Pro 6 ride sample', () => {
   const score = loadFixture('ride-groove-gp6.gpx');
   playOneRideOnFirstRideKeys(score);
   const file = midiFileOf(score);
@@ -197,7 +197,7 @@ describe('the ride of the Kitlight Guitar Pro 6 ride sample', () => {
 
 // Review finding: two strokes a track plays at once on one key both lit as the stroke traced last,
 // so the left maraca never lit beside the right one, nor the ride's bell beside the bell tree.
-describe('the strokes of the Kitlight shared keys sample', () => {
+describe('the strokes of the Tablab shared keys sample', () => {
   const score = loadFixture('shared-keys.gp');
   const file = midiFileOf(score);
   const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));
@@ -216,7 +216,7 @@ describe('the strokes of the Kitlight shared keys sample', () => {
 
 // Review finding: a note alphaTab shows but never plays, such as a MusicXML cue note, put a piece on
 // the kit that never lights.
-describe('the Kitlight MusicXML chart sample', () => {
+describe('the Tablab MusicXML chart sample', () => {
   const score = loadFixture('drum-chart.musicxml');
 
   it('plays its groove and none of the cowbell cue notes of its second bar', () => {
@@ -234,7 +234,7 @@ describe('the Kitlight MusicXML chart sample', () => {
 
 // Two drum tracks that share keys: the kit lights the notes the followed track plays, and not
 // every note another drum track plays on the same key.
-describe('the two drum tracks of the Kitlight two drum tracks sample', () => {
+describe('the two drum tracks of the Tablab two drum tracks sample', () => {
   const file = midiFileOf(loadFixture('two-drum-tracks.gp'));
   const notesByTrack = percussionNotesByTrack(file);
   const heard = heardNoteOns(file);
@@ -278,7 +278,7 @@ it('names a hit by the file when General MIDI has no name for its key', () => {
 // Asked for: larger kits, with full coverage of what a tab can name. The big kit sample plays two
 // kicks, six toms, two crashes, splash, china, both rides, cowbell and tambourine, every stroke the
 // kit tells apart, and a bar of hand percussion.
-describe('the Kitlight big kit sample', () => {
+describe('the Tablab big kit sample', () => {
   const score = loadFixture('big-kit.gp');
   const file = midiFileOf(score);
   const heard = drumHits(heardNoteOns(file), percussionNotesByTrack(file).get(0));

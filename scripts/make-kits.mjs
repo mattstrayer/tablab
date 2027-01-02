@@ -54,7 +54,7 @@ const option = (name, fallback) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : fallback;
 };
-const sourcesDir = path.resolve(option('--sources', path.join(os.tmpdir(), 'kitlight-kit-sources')));
+const sourcesDir = path.resolve(option('--sources', path.join(os.tmpdir(), 'tablab-kit-sources')));
 const outDir = path.resolve(option('--out', path.join(root, 'public/kits')));
 const gainFile = path.resolve(option('--gain-file', path.join(root, 'src/player/kitSoundGains.json')));
 const defaultFontPath = path.join(root, 'node_modules/@coderline/alphatab/dist/soundfont/default.sf3');
@@ -309,7 +309,7 @@ function assembleKit({ kit, fallback, samples, sampleIndexes }, attenuation, sho
   return writeSoundFont({
     name: kit.title,
     comment:
-      `Kit pieces: ${credits.join('; ')}. Mixed to one channel, trimmed, levelled and encoded for Kitlight. ` +
+      `Kit pieces: ${credits.join('; ')}. Mixed to one channel, trimmed, levelled and encoded for Tablab. ` +
       'Other percussion: GeneralUser GS 2.0.3 by S. Christian Collins (GeneralUser GS License v2.0).',
     presets: [
       {
