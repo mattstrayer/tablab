@@ -9,6 +9,8 @@ test('a visit replaces the old sound cache and keeps the current font and picked
   await page.evaluate(async (name) => {
     const old = await caches.open(name);
     await old.add('/kits/rock.sf3');
+    // The cache the sounds were kept in before the rename: its entries must move to the current cache.
+    await (await caches.open('kitlight-soundfont-v2')).add('/kits/jazz.sf3');
   }, obsoleteCache);
 
   await page.goto('/');
@@ -25,4 +27,6 @@ test('a visit replaces the old sound cache and keeps the current font and picked
   });
   expect(cached.some((path) => path.endsWith('/soundfont/default.sf3'))).toBe(true);
   expect(cached.some((path) => path.endsWith('/kits/rock.sf3'))).toBe(true);
+  expect(cached.some((path) => path.endsWith('/kits/jazz.sf3'))).toBe(true);
+  expect(await page.evaluate(() => caches.keys())).not.toContain('kitlight-soundfont-v2');
 });

@@ -15,7 +15,11 @@ function recordingEngine() {
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = { ...initial };
-  const storage: SettingsStorage = { getItem: (key) => data[key] ?? null, setItem: (key, value) => void (data[key] = value) };
+  const storage: SettingsStorage = {
+    getItem: (key) => data[key] ?? null,
+    setItem: (key, value) => void (data[key] = value),
+    removeItem: (key) => void delete data[key],
+  };
   return { storage, data };
 }
 

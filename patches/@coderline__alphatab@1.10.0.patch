@@ -6,7 +6,7 @@ index 446cf3c44d1074c5892a72c6a6923addfb4b4045..9d5b768d9a65e3aa3c713e726d49541c
  			case "alphasynth.removeBank": {
  				this._cancelOneShot();
  				this._synth.removeSoundBank(msg.bankId);
-+				// Patched by Kitlight: the request at the head of the queue may be part way through decoding a sample
++				// Patched by Tablab: the request at the head of the queue may be part way through decoding a sample
 +				// of the removed bank. Resumed against the banks left, every sample it still needs counts as another
 +				// stream's, so it spends nothing and never finishes, and playback waits for it at position 0 for good.
 +				// Each queued request starts its current stream over instead.
@@ -21,7 +21,7 @@ index 446cf3c44d1074c5892a72c6a6923addfb4b4045..9d5b768d9a65e3aa3c713e726d49541c
  			this.width = Math.max(this.width, size.width);
  		}
  	}
-+	// Patched by Kitlight: a header or footer line of the score is drawn smaller when it is wider than the page,
++	// Patched by Tablab: a header or footer line of the score is drawn smaller when it is wider than the page,
 +	// where it was cut at the page edges. It is fitted again on every layout, so it grows back on a wider page.
 +	_unfittedFont = null;
 +	fitToWidth(maxWidth) {

@@ -86,7 +86,7 @@ for (const size of [
 test('the score title fits inside the notation box at 768x1024', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await openWithBand(page);
-  const title = page.locator('.score-host svg text', { hasText: 'Kitlight guitar and drums sample' });
+  const title = page.locator('.score-host svg text', { hasText: 'Tablab guitar and drums sample' });
   await expect(title).toHaveCount(1);
   await expect
     .poll(async () => {

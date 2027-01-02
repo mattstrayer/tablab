@@ -1,4 +1,4 @@
-// The drum kits Kitlight builds from recorded samples, and where each sample comes from.
+// The drum kits Tablab builds from recorded samples, and where each sample comes from.
 // Every library is published under CC0 1.0 or CC BY 4.0. Both allow copying, changing and redistributing the
 // samples; CC BY 4.0 asks for credit and a note of what was changed, which the About page and the README give.
 
@@ -9,7 +9,7 @@ const level = (controller) => controller / 127;
 const tuned = (key, cents) => ({ key, cents });
 
 /**
- * Pan is the share of full left (negative) or right, as the drummer hears the kit, which is how Kitlight draws it.
+ * Pan is the share of full left (negative) or right, as the drummer hears the kit, which is how Tablab draws it.
  */
 const PAN = {
   kick: 0,
@@ -179,7 +179,7 @@ const SWIRLY_ROOM = { snare: level(50), hihat: level(13), tom: level(35), cymbal
 export const KITS = [
   {
     id: 'rock',
-    title: 'Kitlight Rock Kit',
+    title: 'Tablab Rock Kit',
     source: BIG_RUSTY_DRUMS,
     pieces: [
       { name: 'Kick', keys: [35, 36], pan: PAN.kick, mics: bigRusty('kick_24/kick', RUSTY_KICK), file: 'k_vl{layer}_rr1.flac', layers: [4, 7, 10, 12, 14], seconds: 1.2 },
@@ -209,7 +209,7 @@ export const KITS = [
   },
   {
     id: 'jazz',
-    title: 'Kitlight Jazz Kit',
+    title: 'Tablab Jazz Kit',
     source: VIRTUOSITY_DRUMS,
     pieces: [
       { name: 'Kick', keys: [35, 36], pan: PAN.kick, ...virtuosity('kick', 'snon_vl{layer}_rr1.flac'), layers: [1, 2, 3, 4], seconds: 1.5 },
@@ -239,7 +239,7 @@ export const KITS = [
   },
   {
     id: 'metal',
-    title: 'Kitlight Metal Kit',
+    title: 'Tablab Metal Kit',
     source: MULDJORD_KIT,
     pieces: [
       // The kick's own microphone holds its low end and the trigger channel its click.
@@ -272,7 +272,7 @@ export const KITS = [
   },
   {
     id: 'studio',
-    title: 'Kitlight Studio Kit',
+    title: 'Tablab Studio Kit',
     source: DRS_KIT,
     pieces: [
       { name: 'Kick', keys: [35, 36], pan: PAN.kick, ...drs('Kdrum_with_contact', { Kdrum_front: 1, Kdrum_back: 1 }), layers: [3, 8, 13, 17, 21], seconds: 1 },
@@ -305,7 +305,7 @@ export const KITS = [
   },
   {
     id: 'brushes',
-    title: 'Kitlight Brushes Kit',
+    title: 'Tablab Brushes Kit',
     source: SWIRLY_DRUMS,
     pieces: [
       // The library's kick is a marching bass drum played with a pedal; its own kit gives it no room.

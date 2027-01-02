@@ -5,9 +5,9 @@ import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { alphaTab } from '@coderline/alphatab-vite';
 
-// GitHub Pages serves a project site from a sub-path, so the deploy workflow sets KITLIGHT_BASE.
+// GitHub Pages serves a project site from a sub-path, so the deploy workflow sets TABLAB_BASE.
 export default defineConfig({
-  base: process.env.KITLIGHT_BASE ?? '/',
+  base: process.env.TABLAB_BASE ?? '/',
   plugins: [vue(), ...alphaTabWithoutFullCopy()],
 });
 
@@ -15,7 +15,7 @@ export default defineConfig({
 // Bravura woff2 and the default sound font, so those two files are copied instead and the rest stay out of the build.
 function alphaTabWithoutFullCopy(): Plugin[] {
   const copyNeeded: Plugin = {
-    name: 'kitlight-alphatab-assets',
+    name: 'tablab-alphatab-assets',
     enforce: 'pre',
     async buildStart() {
       const distDir = path.dirname(fileURLToPath(import.meta.resolve('@coderline/alphatab')));

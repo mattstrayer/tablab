@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vu
 import { DEMO_GROOVE_NAME } from '../demo/demoGroove';
 import { createKitLights } from '../kit/kitLights';
 import { STANDARD_KIT, type KitPlan } from '../kit/kitPlan';
-import type { AudioOutput, KitlightEngine, SoundState } from './engine';
+import type { AudioOutput, TablabEngine, SoundState } from './engine';
 import type { KitSoundId } from './kitSounds';
 import type { TrackChoice } from './tracks';
 import { readTabFile, unreadableFileMessage } from './tabFiles';
@@ -36,7 +36,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
   const drumTab = shallowRef<DrumTab | null>(null);
   const tabCursor = shallowRef<TabCursor>({ barIndex: 0, tick: 0, ticksPerMs: 0 });
 
-  let engine: KitlightEngine | null = null;
+  let engine: TablabEngine | null = null;
   let unmounted = false;
   // A file picked before the engine has loaded waits here and opens as soon as the engine exists.
   let waitingFile: { name: string; bytes: Uint8Array } | null = null;
@@ -48,7 +48,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     if (!hostEl || !viewportEl) return;
     // alphaTab is about 1.6 MB. Loaded with the page, it held up the first paint; loaded here, the controls
     // paint first and the notation follows.
-    void import('./engine').then(({ KitlightEngine: EngineClass }) => {
+    void import('./engine').then(({ TablabEngine: EngineClass }) => {
       if (unmounted) return;
       createEngine(EngineClass, hostEl, viewportEl);
       if (waitingFile) engine?.openBytes(waitingFile.name, waitingFile.bytes);
@@ -56,7 +56,7 @@ export function usePlayer(host: Ref<HTMLElement | null>, viewport: Ref<HTMLEleme
     });
   });
 
-  function createEngine(EngineClass: typeof KitlightEngine, hostEl: HTMLElement, viewportEl: HTMLElement): void {
+  function createEngine(EngineClass: typeof TablabEngine, hostEl: HTMLElement, viewportEl: HTMLElement): void {
     engine = new EngineClass(hostEl, viewportEl, {
       onScore(info) {
         fileName.value = info.name;

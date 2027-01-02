@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@coderline/alphatab@1.10.0': 55535f1d6bab2986079ac07036ec4eb7931727ce6062db7e9e7e366d626df64b
+  '@coderline/alphatab@1.10.0': 71ae658bad7fbe7a0e524bc90e8613a52db009fff320200cffc0e370209cd309
 
 importers:
 
@@ -190,7 +190,7 @@ importers:
     dependencies:
       '@coderline/alphatab':
         specifier: ^1.10.0
-        version: 1.10.0(patch_hash=55535f1d6bab2986079ac07036ec4eb7931727ce6062db7e9e7e366d626df64b)(@coderline/alphatab-vite@1.10.0(vite@8.4.6(@types/node@26.6.12)))
+        version: 1.10.0(patch_hash=71ae658bad7fbe7a0e524bc90e8613a52db009fff320200cffc0e370209cd309)(@coderline/alphatab-vite@1.10.0(vite@8.4.6(@types/node@26.6.12)))
       vue:
         specifier: ^3.5.48
         version: 3.5.48(typescript@6.0.3)
@@ -1007,7 +1007,7 @@ snapshots:
       magic-string: 1.5.4
       vite: 8.4.6(@types/node@26.6.12)
 
-  '@coderline/alphatab@1.10.0(patch_hash=55535f1d6bab2986079ac07036ec4eb7931727ce6062db7e9e7e366d626df64b)(@coderline/alphatab-vite@1.10.0(vite@8.4.6(@types/node@26.6.12)))':
+  '@coderline/alphatab@1.10.0(patch_hash=71ae658bad7fbe7a0e524bc90e8613a52db009fff320200cffc0e370209cd309)(@coderline/alphatab-vite@1.10.0(vite@8.4.6(@types/node@26.6.12)))':
     optionalDependencies:
       '@coderline/alphatab-vite': 1.10.0(vite@8.4.6(@types/node@26.6.12))
 

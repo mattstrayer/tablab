@@ -19,6 +19,9 @@ function memoryStorage(initial: Record<string, string> = {}): SettingsStorage & 
     setItem: (key, value) => {
       data[key] = value;
     },
+    removeItem: (key) => {
+      delete data[key];
+    },
   };
 }
 
@@ -78,6 +81,14 @@ describe('saved settings', () => {
     ]);
   });
 
+  it('reads the settings saved under the old key, and the first save moves them to the new key', () => {
+    const storage = memoryStorage({ 'kitlight.practice.v1': JSON.stringify(chosen) });
+    expect(readSettings(storage)).toEqual(chosen);
+    writeSettings(storage, { ...chosen, countIn: false });
+    expect(Object.keys(storage.data)).toEqual([SETTINGS_STORAGE_KEY]);
+    expect(readSettings(storage)).toEqual({ ...chosen, countIn: false });
+  });
+
   it('starts from the defaults on a first visit', () => {
     expect(readSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS);
   });
@@ -108,6 +119,9 @@ describe('saved settings', () => {
       },
       setItem: () => {
         throw new DOMException('quota', 'QuotaExceededError');
+      },
+      removeItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
       },
     };
     expect(readSettings(blocked)).toEqual(DEFAULT_SETTINGS);
