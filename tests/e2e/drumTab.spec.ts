@@ -135,7 +135,7 @@ test('the cursor moves with playback, shades the playing bar, lights the hits un
 
   await expect(cursor(page)).toHaveAttribute('data-bar', '2', { timeout: 20_000 });
   await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '2');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 of 4');
   expect(await cursorX(page)()).toBeGreaterThan(start);
 
   // The cursor glides between the player's position reports, which come about every 64 ms: over
@@ -198,7 +198,7 @@ test('moving to a later bar scrolls the tab to show it', async ({ page }) => {
 
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   for (let step = 0; step < 11; step++) await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 12 / 17');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 12 of 17');
   await expect(cursor(page)).toHaveAttribute('data-bar', '12');
 
   // Settled once the smooth scroll is over: the playing bar lies in view, clear of the line names.
@@ -219,7 +219,7 @@ test('clicking a bar in the tab moves playback to its start, paused or playing',
   await expect(cursor(page)).toHaveAttribute('data-bar', '3');
   await expect(cursor(page)).toHaveAttribute('data-tick', '0');
   await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '3');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 3 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 3 of 4');
   // Bar 3 starts after two bars of 4/4 at the demo groove's 92 BPM: 8 × 60,000 / 92 ≈ 5,217 ms.
   expect(Math.abs((await positionMs(page)) - 5217)).toBeLessThan(30);
 
@@ -240,7 +240,7 @@ test('clicking a bar in the tab moves playback to its start, paused or playing',
 
   await clickBar(page, 2);
   await expect(cursor(page)).toHaveAttribute('data-bar', '2');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 of 4');
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
 
@@ -253,7 +253,7 @@ test('a click on a bar the tab has scrolled to moves playback to that bar', asyn
   expect(await scrollLeft(page)).toBeGreaterThan(0);
 
   await clickBar(page, 13);
-  await expect(page.getByTestId('bar')).toHaveText('Bar 13 / 17');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 13 of 17');
   await expect(cursor(page)).toHaveAttribute('data-bar', '13');
   await expect(cursor(page)).toHaveAttribute('data-tick', '0');
 });
@@ -290,7 +290,7 @@ test('scrolled by hand while a song plays, the tab stays put so a bar away from 
   expect(Math.min(...seen)).toBeGreaterThanOrEqual(end - 1);
 
   await clickBar(page, 16);
-  await expect(page.getByTestId('bar')).toHaveText('Bar 16 / 17');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 16 of 17');
   await expect(cursor(page)).toHaveAttribute('data-bar', '16');
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
@@ -323,11 +323,11 @@ test('with a loop set, a click on a bar outside it stays inside the loop and kee
 
   await clickBar(page, 4);
   await expect(cursor(page)).toHaveAttribute('data-bar', '3');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 3 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 3 of 4');
 
   await clickBar(page, 1);
   await expect(cursor(page)).toHaveAttribute('data-bar', '2');
-  await expect(page.getByTestId('bar')).toHaveText('Bar 2 / 4');
+  await expect(page.getByTestId('bar')).toHaveText('Bar 2 of 4');
 
   await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('loop-from')).toHaveValue('2');

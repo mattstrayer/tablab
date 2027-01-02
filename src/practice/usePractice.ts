@@ -1,6 +1,7 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { KitSoundId } from '../player/kitSounds';
 import { clampBar, type BarRange } from './bars';
+import { playingTempo, type SectionMark } from './marks';
 import {
   clampSpeed,
   clampVolume,
@@ -38,6 +39,11 @@ export function createPractice(engine: () => PracticeEngine | null, storage: Set
   const loopOn = ref(false);
   const loopFrom = ref(1);
   const loopTo = ref(1);
+  /** The tempo in force at the start of each bar, and the sections the file names, for the open file. */
+  const tempos = ref<number[]>([]);
+  const sections = ref<SectionMark[]>([]);
+  /** The tempo playing in the bar the readout shows, with the speed applied, in beats per minute. */
+  const tempoBpm = computed(() => playingTempo(tempos.value, currentBar.value, settings.value.speedPercent));
 
   function change(patch: Partial<PracticeSettings>): void {
     settings.value = { ...settings.value, ...patch };
@@ -56,6 +62,9 @@ export function createPractice(engine: () => PracticeEngine | null, storage: Set
     loopOn,
     loopFrom,
     loopTo,
+    tempos,
+    sections,
+    tempoBpm,
 
     setSpeed: (percent: number) => change({ speedPercent: clampSpeed(percent) }),
     stepSpeed: (direction: 1 | -1) => change({ speedPercent: stepSpeed(settings.value.speedPercent, direction) }),
@@ -84,8 +93,10 @@ export function createPractice(engine: () => PracticeEngine | null, storage: Set
     stepBar: (direction: 1 | -1) => engine()?.stepBar(direction),
 
     /** A file was opened: it has its own bars, and no loop yet. */
-    onScore(bars: number): void {
+    onScore(bars: number, marks?: { tempos: number[]; sections: SectionMark[] }): void {
       barCount.value = bars;
+      tempos.value = marks?.tempos ?? [];
+      sections.value = marks?.sections ?? [];
       currentBar.value = 1;
       loopOn.value = false;
       loopFrom.value = 1;

@@ -280,11 +280,13 @@ const jingles = computed(() => {
         </li>
       </ul>
     </div>
+    <slot />
   </section>
 </template>
 
 <style>
 .kit-panel {
+  position: relative;
   /* A hit lights red: the kit is drawn in blues, greys and golds, and red differs from all of them in hue,
      where an amber or yellow light sits close to the gold cymbals. White text on --lit is 5:1;
      the labels drawn on the page background use the lighter --lit-text to keep 4.5:1 there. */

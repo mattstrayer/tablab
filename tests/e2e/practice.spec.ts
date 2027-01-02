@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAudioMeter, peak, resetPeak } from './audioMeter';
 import { contrastReadings } from './contrast';
 import { litNames, watchKitLights } from './kitLights';
+import { openMix } from './mix';
 import { barPoint } from './tabBars';
 
 const positionMs = (page: Page) => async () =>
@@ -74,7 +75,7 @@ test('loops the chosen bars and never plays past them', async ({ page }) => {
 
   // Bars 1 and 2 play twice over, which takes the loop through its end and back to its start.
   await expect.poll(async () => (await seenBars(page)()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(5);
-  expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4', 'Bar 2 / 4', 'Bar 1 / 4']);
+  expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 1 of 4', 'Bar 2 of 4', 'Bar 1 of 4', 'Bar 2 of 4', 'Bar 1 of 4']);
 });
 
 // Bug fixes: before the sound had loaded, setting a loop moved playback to the loop's first bar, but the bar
@@ -92,7 +93,7 @@ test.describe('while the sound loads', () => {
     });
     await page.route('**/soundfont/default.sf3', () => {});
     await page.goto('/');
-    await expect(barText(page)).toHaveText('Bar 1 / 4');
+    await expect(barText(page)).toHaveText('Bar 1 of 4');
   });
 
   // Kit lights task: a note that the sound was loading stood over the kit's lower corner, on the feet of the
@@ -114,7 +115,7 @@ test.describe('while the sound loads', () => {
     await page.getByTestId('loop').click();
     await expect(page.getByTestId('loop')).toHaveAttribute('aria-pressed', 'true');
 
-    await expect(barText(page)).toHaveText('Bar 3 / 4');
+    await expect(barText(page)).toHaveText('Bar 3 of 4');
     // The demo groove is 92 BPM: bar 3 starts 8 beats in, at 5.2 s, and the four bars last 10.4 s.
     await expect(page.getByTestId('position')).toHaveText('0:05 / 0:10');
     await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '3');
@@ -130,7 +131,7 @@ test.describe('while the sound loads', () => {
     const bar1 = (await barCursor.boundingBox())!;
     await page.mouse.click(bar1.x + bar1.width + 15, bar1.y + bar1.height / 2);
 
-    await expect(barText(page)).toHaveText('Bar 2 / 4');
+    await expect(barText(page)).toHaveText('Bar 2 of 4');
     // Bar 2 starts 4 beats in, at 2.6 s.
     await expect(page.getByTestId('position')).toHaveText('0:02 / 0:10');
     await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '2');
@@ -141,7 +142,7 @@ test.describe('while the sound loads', () => {
   // it was, so the notation cursor could sit out of view.
   test('a click on a bar of the drum tab on a later line of notation scrolls the notation to the cursor', async ({ page }) => {
     await page.getByTestId('file-input').setInputFiles('tests/fixtures/Drums.gp5');
-    await expect(barText(page)).toHaveText('Bar 1 / 17');
+    await expect(barText(page)).toHaveText('Bar 1 of 17');
     await waitForTallNotation(page);
     await page.locator('.drum-tab-scroll').evaluate((view) => {
       const bar = view.querySelector('.drum-tab-staff g[data-bar="16"]')!.getBoundingClientRect();
@@ -150,7 +151,7 @@ test.describe('while the sound loads', () => {
     const point = await barPoint(page, 16);
     await page.mouse.click(point.x, point.y);
 
-    await expect(barText(page)).toHaveText('Bar 16 / 17');
+    await expect(barText(page)).toHaveText('Bar 16 of 17');
     await expect.poll(notationCursor(page)).toEqual({ belowFirstView: true, inView: true });
     await expect(page.getByTestId('sound-status')).toHaveText('Loading sound…');
   });
@@ -164,7 +165,7 @@ test('setting a loop on a later line of notation scrolls the notation to the cur
   await setNumber(page, 'loop-from', 16);
   await page.getByTestId('loop').click();
 
-  await expect(barText(page)).toHaveText('Bar 16 / 17');
+  await expect(barText(page)).toHaveText('Bar 16 of 17');
   await expect.poll(notationCursor(page)).toEqual({ belowFirstView: true, inView: true });
 });
 
@@ -219,12 +220,12 @@ test('a loop over bars after a repeat plays only those bars', async ({ page }) =
   await setNumber(page, 'loop-from', 3);
   await setNumber(page, 'loop-to', 4);
   await page.getByTestId('loop').click();
-  await expect(barText(page)).toHaveText('Bar 3 / 6');
+  await expect(barText(page)).toHaveText('Bar 3 of 6');
 
   await watchBars(page);
   await page.getByTestId('play-button').click();
   await expect.poll(async () => (await seenBars(page)()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(5);
-  expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 3 / 6', 'Bar 4 / 6', 'Bar 3 / 6', 'Bar 4 / 6', 'Bar 3 / 6']);
+  expect((await seenBars(page)()).slice(0, 5)).toEqual(['Bar 3 of 6', 'Bar 4 of 6', 'Bar 3 of 6', 'Bar 4 of 6', 'Bar 3 of 6']);
 });
 
 // Bug fix: the arrow keys went to the first pass of a bar, so a step back from bar 4 of repeat-groove.gp,
@@ -235,11 +236,11 @@ test('the arrow keys step to the pass of a repeated bar next to the bar they lea
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(barText(page)).toHaveText('Bar 4 / 6');
+  await expect(barText(page)).toHaveText('Bar 4 of 6');
   await expect.poll(positionMs(page)).toBe(10_000);
 
   await page.keyboard.press('ArrowLeft');
-  await expect(barText(page)).toHaveText('Bar 3 / 6');
+  await expect(barText(page)).toHaveText('Bar 3 of 6');
   await expect.poll(positionMs(page)).toBe(8000);
 });
 
@@ -286,6 +287,7 @@ test('a count-in clicks for one bar before the drums start', async ({ page }) =>
 // Task goal (3): a metronome. The drums are muted before the first note, so any sound is the click.
 test('the metronome is heard when it is on and silent when it is off, with the drums muted', async ({ page }) => {
   await openApp(page);
+  await openMix(page);
   await page.getByTestId('mute-drums').click();
   await resetPeak(page);
   await page.getByTestId('play-button').click();
@@ -314,6 +316,7 @@ test.describe('drum and band volume', () => {
 
   test('muting the drums leaves the band audible and the kit still lighting', async ({ page }) => {
     await openApp(page, 'guitar-and-drums.gp');
+    await openMix(page);
     await page.getByTestId('mute-drums').click();
     await expect(page.getByTestId('mute-drums')).toHaveAttribute('aria-pressed', 'true');
     await playFor(page, 2000);
@@ -324,6 +327,7 @@ test.describe('drum and band volume', () => {
 
   test('with the drums muted and the band at zero nothing is heard while the kit keeps lighting', async ({ page }) => {
     await openApp(page, 'guitar-and-drums.gp');
+    await openMix(page);
     await page.getByTestId('mute-drums').click();
     await page.getByTestId('band-volume').fill('0');
     await playFor(page, 2000);
@@ -334,6 +338,7 @@ test.describe('drum and band volume', () => {
 
   test('the drums volume at zero silences the drums while the kit still lights', async ({ page }) => {
     await openApp(page, 'guitar-and-drums.gp');
+    await openMix(page);
     await page.getByTestId('drums-volume').fill('0');
     await page.getByTestId('band-volume').fill('0');
     await playFor(page, 2000);
@@ -343,6 +348,7 @@ test.describe('drum and band volume', () => {
 
   test('the band at zero leaves the drums audible', async ({ page }) => {
     await openApp(page, 'guitar-and-drums.gp');
+    await openMix(page);
     await page.getByTestId('band-volume').fill('0');
     await playFor(page, 2000);
     expect(await peak(page)()).toBeGreaterThan(0.01);
@@ -361,11 +367,11 @@ test('desktop keyboard shortcuts', async ({ page }) => {
   await expect(clock).toHaveAttribute('data-playing', 'false');
 
   await page.keyboard.press('ArrowRight');
-  await expect(barText(page)).toHaveText('Bar 2 / 4');
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
   await page.keyboard.press('ArrowRight');
-  await expect(barText(page)).toHaveText('Bar 3 / 4');
+  await expect(barText(page)).toHaveText('Bar 3 of 4');
   await page.keyboard.press('ArrowLeft');
-  await expect(barText(page)).toHaveText('Bar 2 / 4');
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
   expect(await positionMs(page)()).toBeGreaterThan(2500);
   expect(await positionMs(page)()).toBeLessThan(2700);
 
@@ -405,16 +411,16 @@ test('the arrow keys stay inside the loop', async ({ page }) => {
   await setNumber(page, 'loop-to', 3);
   await page.getByTestId('loop').click();
   await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await expect(barText(page)).toHaveText('Bar 2 / 4');
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(barText(page)).toHaveText('Bar 3 / 4');
+  await expect(barText(page)).toHaveText('Bar 3 of 4');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(barText(page)).toHaveText('Bar 2 / 4');
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
 });
 
 // Task goal (5): settings persist on the device in local storage, and files are never stored.
@@ -425,6 +431,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
   await page.getByTestId('speed-slider').fill('75');
   await page.getByTestId('count-in').click();
   await page.getByTestId('metronome').click();
+  await openMix(page);
   await page.getByTestId('mute-drums').click();
   await page.getByTestId('drums-volume').fill('40');
   await page.getByTestId('band-volume').fill('60');
@@ -438,6 +445,7 @@ test('keeps the practice settings between visits and stores no file', async ({ p
   await expect(page.getByTestId('position')).toHaveText('0:00 / 0:13');
   await expect(page.getByTestId('count-in')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('metronome')).toHaveAttribute('aria-pressed', 'true');
+  await openMix(page);
   await expect(page.getByTestId('mute-drums')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('drums-volume')).toHaveValue('40');
   await expect(page.getByTestId('band-volume')).toHaveValue('60');
@@ -496,7 +504,10 @@ test('every control has a name and a place in the Tab order', async ({ page, bro
   const controls: Array<[role: Parameters<Page['getByRole']>[0], name: string, testId: string]> = [
     ['button', 'Open tab file', ''],
     ['combobox', 'Track', 'track-picker'],
+    ['combobox', 'Kit sound', 'kit-sound'],
+    ['button', 'Previous bar', 'previous-bar'],
     ['button', 'Play', 'play-button'],
+    ['button', 'Next bar', 'next-bar'],
     ['button', 'Slower', 'slower'],
     ['slider', 'Speed', 'speed-slider'],
     ['button', 'Faster', 'faster'],
@@ -505,10 +516,7 @@ test('every control has a name and a place in the Tab order', async ({ page, bro
     ['spinbutton', 'From bar', 'loop-from'],
     ['spinbutton', 'To bar', 'loop-to'],
     ['button', 'Count-in, one bar', 'count-in'],
-    ['button', 'Mute drums', 'mute-drums'],
-    ['combobox', 'Kit sound', 'kit-sound'],
-    ['slider', 'Drums volume', 'drums-volume'],
-    ['slider', 'Band volume', 'band-volume'],
+    ['button', 'Mix', 'mix'],
   ];
   for (const [role, name] of controls) {
     await expect(page.getByRole(role, { name, exact: true }), `${role} named ${name}`).toBeVisible();
@@ -538,7 +546,7 @@ test('text and control outlines meet WCAG AA contrast, also when a toggle is on'
 
   const text = await contrastReadings(
     page,
-    ['.brand', '.file-name', '.track-picker span', 'select', '.button', '.clock', '.bar-readout', '.speed-value', '.field span', 'input[type=number]', '.sound-status'],
+    ['.brand', '.file-name', '.track-picker span', 'select', '.button', '.clock', '.bar-readout', '.speed-value', '.tempo', '.kit-sound-picker span', '.field span', 'input[type=number]', '.sound-status'],
     [],
   );
   const outlines = await contrastReadings(page, [], ['.button', 'select', 'input[type=number]']);
@@ -577,18 +585,18 @@ test('the bar slider follows the playback position and moves it', async ({ page 
   await expect(page.getByTestId('loop-mark')).toHaveCount(0);
 
   await slider.fill('9');
-  await expect(barText(page)).toHaveText('Bar 9 / 17');
+  await expect(barText(page)).toHaveText('Bar 9 of 17');
   await expect(page.getByTestId('tab-playing-bar')).toHaveAttribute('data-bar', '9');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Bar 9 of 17');
 
   // With the slider in focus an arrow key moves it one bar, once: the page's own arrow shortcut leaves it alone.
   await page.keyboard.press('ArrowRight');
-  await expect(barText(page)).toHaveText('Bar 10 / 17');
+  await expect(barText(page)).toHaveText('Bar 10 of 17');
 
   // A move made elsewhere reaches the slider.
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('ArrowLeft');
-  await expect(barText(page)).toHaveText('Bar 9 / 17');
+  await expect(barText(page)).toHaveText('Bar 9 of 17');
   await expect(slider).toHaveValue('9');
 });
 
@@ -610,10 +618,10 @@ test('the bar slider marks the looped bars and stays inside them', async ({ page
   expect(Math.abs(mark.x + mark.width - (restAt(6) + thumb))).toBeLessThanOrEqual(2);
 
   await slider.fill('12');
-  await expect(barText(page)).toHaveText('Bar 6 / 17');
+  await expect(barText(page)).toHaveText('Bar 6 of 17');
   await expect(slider).toHaveValue('6');
   await slider.fill('1');
-  await expect(barText(page)).toHaveText('Bar 3 / 17');
+  await expect(barText(page)).toHaveText('Bar 3 of 17');
   await expect(slider).toHaveValue('3');
 
   await page.getByTestId('loop').click();
@@ -627,6 +635,7 @@ test('Play stays the only filled button when the switches are on', async ({ page
   const accent = 'rgb(255, 176, 32)';
   const switches = ['loop', 'metronome', 'count-in', 'mute-drums'];
   for (const testId of switches) {
+    if (testId === 'mute-drums') await openMix(page);
     await page.getByTestId(testId).click();
     await expect(page.getByTestId(testId)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId(testId)).toHaveCSS('border-top-color', accent);
@@ -648,6 +657,7 @@ test('Play stays the only filled button when the switches are on', async ({ page
 // no drums has none to mute, turn down or pick a kit sound for.
 test('the controls for a part the open file does not have are left out', async ({ page }) => {
   await openApp(page, 'Drums.gp5');
+  await openMix(page);
   await expect(page.getByTestId('drums-volume')).toBeVisible();
   await expect(page.getByTestId('band-volume')).toBeHidden();
 
@@ -670,4 +680,128 @@ test('the controls for a part the open file does not have are left out', async (
   await expect(page.getByTestId('file-name')).toHaveText('piano.musicxml');
   await expect(page.getByTestId('band-volume')).toBeVisible();
   for (const testId of ['mute-drums', 'drums-volume', 'kit-sound']) await expect(page.getByTestId(testId), testId).toBeHidden();
+});
+
+// Transport task: the previous-bar and next-bar buttons do what the arrow keys do, inside a loop too.
+test('the previous bar and next bar buttons move by bar as the arrow keys do', async ({ page }) => {
+  await openApp(page);
+  const next = page.getByTestId('next-bar');
+  const previous = page.getByTestId('previous-bar');
+  await next.click();
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
+  await next.click();
+  await expect(barText(page)).toHaveText('Bar 3 of 4');
+  await previous.click();
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
+
+  // Inside a loop over bars 2 and 3 a step stops at the loop's edge, as the arrow keys do.
+  await page.getByTestId('loop').click();
+  await setNumber(page, 'loop-from', 2);
+  await setNumber(page, 'loop-to', 3);
+  await next.click();
+  await expect(barText(page)).toHaveText('Bar 3 of 4');
+  await next.click();
+  await expect(barText(page)).toHaveText('Bar 3 of 4');
+  await previous.click();
+  await previous.click();
+  await expect(barText(page)).toHaveText('Bar 2 of 4');
+});
+
+// Transport task: Speed shows the tempo that plays, in BPM, beside the percent: 92 BPM at 100% and 69 BPM at 75%
+// for a song at 92 BPM. sections-and-tempo.gp starts at 92 BPM, is at 120 BPM from bar 3 and at 80 BPM from bar 5.
+test('the speed shows the playing tempo in BPM and follows the file\'s tempo changes', async ({ page }) => {
+  await openApp(page);
+  const tempo = page.getByTestId('tempo');
+  await expect(tempo).toHaveText('92 BPM');
+  await expect(page.getByTestId('speed-value')).toHaveText('100%');
+  await page.getByTestId('speed-slider').fill('75');
+  await expect(page.getByTestId('speed-value')).toHaveText('75%');
+  await expect(tempo).toHaveText('69 BPM');
+  await page.getByTestId('speed-slider').fill('100');
+  await expect(tempo).toHaveText('92 BPM');
+
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/sections-and-tempo.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('sections-and-tempo.gp');
+  await expect(tempo).toHaveText('92 BPM');
+  await page.getByTestId('bar-slider').fill('3');
+  await expect(barText(page)).toHaveText('Bar 3 of 6');
+  await expect(tempo).toHaveText('120 BPM');
+  await page.getByTestId('speed-slider').fill('75');
+  await expect(tempo).toHaveText('90 BPM');
+  await page.getByTestId('bar-slider').fill('5');
+  await expect(tempo).toHaveText('60 BPM');
+  await page.getByTestId('speed-slider').fill('100');
+  await expect(tempo).toHaveText('80 BPM');
+});
+
+// Transport task: Mix opens a small panel with Mute drums, Drums volume and Band volume, and closes on Escape and on a press outside it.
+test('Mix opens the drum mute and the two volumes, and closes again', async ({ page }) => {
+  await openApp(page, 'guitar-and-drums.gp');
+  const mix = page.getByTestId('mix');
+  const controls = ['mute-drums', 'drums-volume', 'band-volume'];
+  await expect(mix).toHaveAttribute('aria-expanded', 'false');
+  for (const testId of controls) await expect(page.getByTestId(testId), testId).toBeHidden();
+
+  await mix.click();
+  await expect(mix).toHaveAttribute('aria-expanded', 'true');
+  for (const [role, name] of [['button', 'Mute drums'], ['slider', 'Drums volume'], ['slider', 'Band volume']] as const) {
+    await expect(page.getByRole(role, { name, exact: true }), name).toBeVisible();
+  }
+  // A control in the panel can be set without the panel closing.
+  await page.getByTestId('drums-volume').fill('40');
+  await expect(page.getByTestId('drums-volume')).toHaveValue('40');
+  await expect(mix).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('Escape');
+  await expect(mix).toHaveAttribute('aria-expanded', 'false');
+  await expect(mix).toBeFocused();
+  for (const testId of controls) await expect(page.getByTestId(testId), testId).toBeHidden();
+
+  await mix.click();
+  await expect(page.getByTestId('band-volume')).toBeVisible();
+  await page.getByTestId('kit').click({ position: { x: 40, y: 200 } });
+  await expect(mix).toHaveAttribute('aria-expanded', 'false');
+
+  // By keyboard: Enter opens it, Tab goes into it in turn, and Tab past its last control closes it.
+  await mix.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('mute-drums')).toBeVisible();
+  for (const testId of controls) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId(testId), testId).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(mix).toHaveAttribute('aria-expanded', 'false');
+});
+
+// Transport task: the bar slider marks the sections the file names, with the name on hover and on focus.
+test('the bar slider marks the file\'s sections and names one on hover and on focus', async ({ page }) => {
+  await openApp(page, 'sections-and-tempo.gp');
+  const marks = page.getByTestId('section-mark');
+  await expect(marks).toHaveCount(3);
+  expect(await marks.evaluateAll((items) => items.map((item) => item.getAttribute('data-name')))).toEqual(['Intro', 'Verse', 'Chorus']);
+  await expect(page.getByTestId('section-name')).toHaveCount(0);
+
+  // Over the Verse's mark, at bar 3 of 6, its name shows; away from the marks it does not.
+  const slider = await page.getByTestId('bar-slider').boundingBox();
+  const verse = await marks.nth(1).boundingBox();
+  await page.mouse.move(verse!.x + verse!.width / 2, slider!.y + slider!.height / 2);
+  await expect(page.getByTestId('section-name')).toHaveText('Verse');
+  await page.mouse.move(slider!.x + slider!.width * 0.3, slider!.y + slider!.height / 2);
+  await expect(page.getByTestId('section-name')).toHaveCount(0);
+
+  // With the slider focused, the name of the section the thumb rests in shows, and is in the slider's value.
+  await page.getByTestId('bar-slider').focus();
+  await expect(page.getByTestId('section-name')).toHaveText('Intro');
+  await expect(page.getByTestId('bar-slider')).toHaveAttribute('aria-valuetext', 'Bar 1 of 6, Intro');
+  await page.getByTestId('bar-slider').fill('4');
+  await expect(page.getByTestId('section-name')).toHaveText('Verse');
+  await expect(page.getByTestId('bar-slider')).toHaveAttribute('aria-valuetext', 'Bar 4 of 6, Verse');
+  await page.getByTestId('bar-slider').blur();
+  await expect(page.getByTestId('section-name')).toHaveCount(0);
+
+  // A file that names none has no marks.
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/guitar-and-drums.gp');
+  await expect(page.getByTestId('file-name')).toHaveText('guitar-and-drums.gp');
+  await expect(marks).toHaveCount(0);
 });

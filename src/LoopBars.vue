@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Practice } from './practice/usePractice';
 
-// The first and last bar of the loop. They stand beside the Loop button in the bar, or in the More sheet where
-// the bar has no room for them.
+// The first and last bar of the loop. They stand beside the Loop button in the bar, as two bare numbers with a dash
+// between them, or in the More sheet where the bar has no room for them, with their words.
 defineProps<{ practice: Practice }>();
 
 const numberValue = (event: Event): number => Number((event.target as HTMLInputElement).value);
@@ -16,6 +16,7 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
         type="number"
         inputmode="numeric"
         data-testid="loop-from"
+        aria-label="From bar"
         min="1"
         :max="practice.barCount.value"
         :value="practice.loopFrom.value"
@@ -28,6 +29,7 @@ const numberValue = (event: Event): number => Number((event.target as HTMLInputE
         type="number"
         inputmode="numeric"
         data-testid="loop-to"
+        aria-label="To bar"
         min="1"
         :max="practice.barCount.value"
         :value="practice.loopTo.value"
