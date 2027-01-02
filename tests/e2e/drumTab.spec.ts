@@ -261,46 +261,105 @@ test('a click on a bar the tab has scrolled to moves playback to that bar', asyn
 // Follow hold task goal: while a song played, the tab scrolled back to the playing bar on every position report,
 // so a bar scrolled out of the playing bar's view could not be clicked until playback paused. Seen with
 // Drums.gp5: scrolled to the end while bar 2 played, the tab scrolled back within 1.5 s.
-async function playAndScrollToTheEndInBar2(page: Page): Promise<void> {
+async function playToBar2(page: Page): Promise<void> {
   await open(page, 'Drums.gp5');
   await page.getByTestId('play-button').click();
   await expect(cursor(page)).toHaveAttribute('data-bar', '2', { timeout: 20_000 });
+}
+
+async function scrollToTheEnd(page: Page): Promise<void> {
   const view = await boxOf(scroller(page));
   await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
-  await page.mouse.wheel(10_000, 0);
-  await expect.poll(() => scroller(page).evaluate((element) => element.scrollWidth - element.clientWidth - element.scrollLeft)).toBeLessThan(1);
+  // The tab glides to bar 2 as the cursor enters it, and on a busy computer that glide can last long enough for
+  // the wheel to come during it, which Chromium was seen to drop. A person turns the wheel again.
+  await expect(async () => {
+    await page.mouse.wheel(10_000, 0);
+    await expect
+      .poll(() => scroller(page).evaluate((element) => element.scrollWidth - element.clientWidth - element.scrollLeft), {
+        timeout: 2000,
+      })
+      .toBeLessThan(1);
+  }).toPass({ timeout: 15_000 });
+}
+
+async function playAndScrollToTheEndInBar2(page: Page): Promise<void> {
+  await playToBar2(page);
+  await scrollToTheEnd(page);
+}
+
+type Watched = { end: number; lowest: number };
+
+/**
+ * Has the page wait for the tab to be scrolled to its end and then for `playedMs` of playback, read from the
+ * player's own position, keeping the least the tab was scrolled to in that time; the function returned reads
+ * it once that much has played. The page keeps it because a busy computer can take half a second over each
+ * step of a test, and the hold lasts 3 s from the scroll.
+ */
+async function watchFromTheEnd(page: Page, playedMs: number): Promise<() => Promise<Watched>> {
+  await scroller(page).evaluate((view, playedMs) => {
+    const position = document.querySelector<HTMLElement>('[data-testid="position"]')!;
+    const played = () => Number(position.dataset.positionMs);
+    (window as { tabWatch?: Promise<Watched> }).tabWatch = new Promise((resolve) => {
+      let from: number | null = null;
+      let end = 0;
+      let lowest = Number.POSITIVE_INFINITY;
+      const onScroll = () => {
+        if (from === null) {
+          if (view.scrollWidth - view.clientWidth - view.scrollLeft >= 1) return;
+          from = played();
+          end = view.scrollLeft;
+        }
+        lowest = Math.min(lowest, view.scrollLeft);
+      };
+      const reports = new MutationObserver(() => {
+        if (from === null || played() - from < playedMs) return;
+        reports.disconnect();
+        view.removeEventListener('scroll', onScroll);
+        resolve({ end, lowest: Math.min(lowest, view.scrollLeft) });
+      });
+      view.addEventListener('scroll', onScroll);
+      reports.observe(position, { attributes: true, attributeFilter: ['data-position-ms'] });
+    });
+  }, playedMs);
+  return () => page.evaluate(() => (window as { tabWatch?: Promise<Watched> }).tabWatch!);
 }
 
 test('scrolled by hand while a song plays, the tab stays put so a bar away from the playing one can be clicked', async ({ page }) => {
-  await playAndScrollToTheEndInBar2(page);
-  const end = await scrollLeft(page);
+  await playToBar2(page);
+  const watched = await watchFromTheEnd(page, 1500);
+  await scrollToTheEnd(page);
+  // Read while the tab is held at its end, so the click can follow the watch at once.
+  const bar16 = await barPoint(page, 16);
 
-  // Over the next 1.5 s of playback, read from the player's own position, the tab stays at its end.
-  const from = await positionMs(page);
-  const seen: number[] = [];
-  await expect
-    .poll(
-      async () => {
-        seen.push(await scrollLeft(page));
-        return (await positionMs(page)) - from;
-      },
-      { timeout: 10_000, intervals: [50] },
-    )
-    .toBeGreaterThanOrEqual(1500);
-  expect(Math.min(...seen)).toBeGreaterThanOrEqual(end - 1);
+  // Over the next 1.5 s of playback the tab stays at its end.
+  const { end, lowest } = await watched();
+  expect(lowest).toBeGreaterThanOrEqual(end - 1);
 
-  await clickBar(page, 16);
+  await page.mouse.click(bar16.x, bar16.y);
   await expect(page.getByTestId('bar')).toHaveText('Bar 16 of 17');
   await expect(cursor(page)).toHaveAttribute('data-bar', '16');
   await expect(page.getByTestId('position')).toHaveAttribute('data-playing', 'true');
 });
 
+/**
+ * Whether the cursor would lie wholly in view with the tab at its end, as `shownInTab` reads it, from wherever the
+ * tab is now: on a busy computer the hold can be over, and the tab on its way back, by the time this is read.
+ */
+const cursorShownAtTheEnd = (page: Page) =>
+  scroller(page).evaluate((view) => {
+    const toTheEnd = view.scrollWidth - view.clientWidth - view.scrollLeft;
+    const box = view.getBoundingClientRect();
+    const names = view.querySelector('.drum-tab-labels')!.getBoundingClientRect();
+    const drawn = view.querySelector('[data-testid="tab-cursor"]')!.getBoundingClientRect();
+    return drawn.left - toTheEnd >= names.right - 1 && drawn.right - toTheEnd <= box.right;
+  });
+
 // Return speed task goal: when the playing bar is far out of view during play, the tab returned to it at about
 // 600 px a second, because each position report started its smooth scroll again before the last one ended.
 test('a few seconds after a scroll by hand, the tab goes back to the playing bar promptly', async ({ page }) => {
   await playAndScrollToTheEndInBar2(page);
-  const end = await scrollLeft(page);
-  expect(await shownInTab(page, cursor(page))).toBe(false);
+  const end = await scroller(page).evaluate((view) => view.scrollWidth - view.clientWidth);
+  expect(await cursorShownAtTheEnd(page)).toBe(false);
   // With no click, the tab goes back to the cursor while the song plays on.
   await expect.poll(() => scrollLeft(page), { timeout: 20_000, intervals: [20] }).toBeLessThan(end - 1);
   const started = Date.now();
