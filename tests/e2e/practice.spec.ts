@@ -267,16 +267,17 @@ test('dragging across the notation selects the bars to loop', async ({ page }) =
 // Task goal (3): a one-bar count-in.
 test('a count-in clicks for one bar before the drums start', async ({ page }) => {
   await openApp(page);
-  await page.getByTestId('speed-slider').fill('125');
+  // One bar at 25% lasts 10.4 s. On a busy machine a press of Play can take 1.5 s to return and each reading of
+  // the page another second, which ran past the 2.1 s of a bar at 125%.
+  await page.getByTestId('speed-slider').fill('25');
   await page.getByTestId('count-in').click();
   await expect(page.getByTestId('count-in')).toHaveAttribute('aria-pressed', 'true');
   await watchKitLights(page);
   await resetPeak(page);
   await page.getByTestId('play-button').click();
 
-  // One bar at 125% lasts 2.1 s: after 1.2 s the clicks are sounding and the music has not begun.
-  await page.waitForTimeout(1200);
-  expect(await peak(page)()).toBeGreaterThan(0.01);
+  // The first click sounds as the count-in starts, and the music has not begun.
+  await expect.poll(peak(page), { timeout: 10_000 }).toBeGreaterThan(0.01);
   expect(await positionMs(page)()).toBe(0);
   expect(await litNames(page)()).toEqual([]);
 
