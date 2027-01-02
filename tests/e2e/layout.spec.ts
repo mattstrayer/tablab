@@ -225,6 +225,28 @@ test('Kit sound is in the top right corner of the kit, beside nothing in the top
   await expect(page.locator('.topbar').getByTestId('kit-sound')).toHaveCount(0);
 });
 
+// Review finding: at 1024px wide the big kit's right china touched the Kit sound control in the kit's top right corner,
+// and in a window narrower than the kit and the control side by side the control lay over the crash and the china.
+test('draws the big kit beside the Kit sound control, or below it where there is no room beside it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/big-kit.gp');
+  await expect(page.locator('[data-piece]')).toHaveCount(18);
+  for (const size of [{ width: 1024, height: 768 }, { width: 800, height: 1000 }]) {
+    await page.setViewportSize(size);
+    const control = await boxOf(page.locator('.kit-corner'));
+    const under = () =>
+      page.locator('svg.kit [data-piece] *').evaluateAll(
+        (shapes, c) =>
+          shapes
+            .map((shape) => ({ piece: shape.closest<SVGElement>('[data-piece]')!.dataset.piece, box: shape.getBoundingClientRect() }))
+            .filter(({ box }) => box.width > 0 && box.right > c.x && box.x < c.x + c.width && box.bottom > c.y && box.y < c.y + c.height)
+            .map(({ piece }) => piece),
+        control,
+      );
+    await expect.poll(under, `${size.width}x${size.height}`).toEqual([]);
+  }
+});
+
 // Small-screen task: WebKit on a Mac drew the desktop's selects 23px tall, as it ignores min-height on a styled
 // select; they are to be at least the 36px the stylesheet names for every control.
 // Transport task: the failed-sound line keeps its place, in its own line above the row, across the bar's full width.
