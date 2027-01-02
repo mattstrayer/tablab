@@ -218,7 +218,7 @@ function onTrackChange(event: Event): void {
       :plan="player.kitPlan.value"
     >
       <!-- The kit's sound is picked in the kit's corner; where the bar is folded the More sheet holds it. -->
-      <KitSoundPicker v-if="!folded" class="kit-corner" :player="player" />
+      <KitSoundPicker v-if="!folded" :player="player" />
     </DrumKit>
 
     <DrumTab

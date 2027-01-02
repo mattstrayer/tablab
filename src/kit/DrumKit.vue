@@ -106,6 +106,25 @@ onMounted(() => {
 });
 onBeforeUnmount(() => listResize?.disconnect());
 
+// The control in the kit's top right corner, such as the kit sound, with the room the kit keeps from it: 8px beside
+// it, and the panel's 6px gap under it. The kit's stylesheet moves the kit out from under it.
+const corner = ref<HTMLElement | null>(null);
+const cornerRoom = ref<{ width: number; height: number } | null>(null);
+function measureCorner(): void {
+  const element = corner.value;
+  cornerRoom.value = element?.offsetWidth ? { width: element.offsetWidth + 8, height: element.offsetHeight + 6 } : null;
+}
+const cornerStyle = computed(() =>
+  cornerRoom.value ? { '--corner-width': `${cornerRoom.value.width}px`, '--corner-height': `${cornerRoom.value.height}px` } : undefined,
+);
+let cornerResize: ResizeObserver | null = null;
+onMounted(() => {
+  measureCorner();
+  cornerResize = new ResizeObserver(measureCorner);
+  if (corner.value) cornerResize.observe(corner.value);
+});
+onBeforeUnmount(() => cornerResize?.disconnect());
+
 // The jingles show along the near side of the tambourine's frame.
 const jingles = computed(() => {
   const at = layout.value.tambourine;
@@ -118,7 +137,7 @@ const jingles = computed(() => {
 </script>
 
 <template>
-  <section class="kit-panel" data-testid="kit">
+  <section class="kit-panel" data-testid="kit" :style="cornerStyle">
     <svg
       class="kit"
       :viewBox="viewBox"
@@ -280,7 +299,7 @@ const jingles = computed(() => {
         </li>
       </ul>
     </div>
-    <slot />
+    <div ref="corner" class="kit-corner"><slot /></div>
   </section>
 </template>
 
@@ -307,10 +326,29 @@ const jingles = computed(() => {
 }
 
 .kit {
+  /* The room the control in the panel's top right corner takes, with its gap to the kit; none without one. */
+  --corner-w: var(--corner-width, 0px);
+  --corner-h: var(--corner-height, 0px);
+  /* The widest the kit can be left of the control, and the widest it can be under it, where the control's row
+     comes out of the kit's height. The kit stands where it is drawn larger: --kit-drop is the control's row when
+     that is under the control, and 0 when it is beside it. Multiplied by 1000, a difference of a pixel or more
+     picks one or the other whole. */
+  --kit-beside: min(var(--kit-height, 40vh) * var(--kit-aspect), 100% - var(--corner-w));
+  --kit-below: min(100%, (var(--kit-height, 40vh) - var(--corner-h)) * var(--kit-aspect));
+  --kit-drop: clamp(0px, (var(--kit-below) - var(--kit-beside)) * 1000, var(--corner-h));
   width: 100%;
   /* Never taller than the share of the window set by --kit-height. A kit with more pieces than the
      standard one is wider for its height, so it takes more of the window's width at that height. */
-  max-width: calc(var(--kit-height, 40vh) * var(--kit-aspect));
+  max-width: min(
+    calc((var(--kit-height, 40vh) - var(--kit-drop)) * var(--kit-aspect)),
+    max(100% - var(--corner-w), (var(--kit-below) - var(--kit-beside)) * 1000)
+  );
+  margin-top: var(--kit-drop);
+  /* Beside the control the kit moves left of the middle only as far as it must to clear it. */
+  margin-right: min(
+    max(0px, var(--kit-beside) + 2 * var(--corner-w) - 100%),
+    max(0px, (var(--kit-beside) - var(--kit-below) + 1px) * 1000)
+  );
   aspect-ratio: var(--kit-aspect);
   overflow: visible;
 }

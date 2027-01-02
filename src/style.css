@@ -1371,7 +1371,7 @@ input:disabled {
   transform: translateX(calc(-100% + var(--thumb) / 2));
 }
 
-/* The kit's sound is picked in the top right corner of the kit. */
+/* The kit's sound is picked in the top right corner of the kit, which DrumKit.vue keeps the kit out from under. */
 .kit-corner {
   position: absolute;
   top: 8px;
@@ -1380,4 +1380,8 @@ input:disabled {
   padding: 3px 3px 3px 12px;
   border-radius: 10px;
   background: rgba(29, 32, 38, 0.9);
+}
+
+.kit-corner:empty {
+  display: none;
 }
